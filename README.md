@@ -230,11 +230,11 @@ Without them the run still reports its numbers; it just has no report link.
 
 This dashboard shows the results of two suites, and both are published:
 
-**[`playwright-api-automation-patterns`](https://github.com/roasted-banana/playwright-api-automation-patterns)** —
+**[`playwright-api-automation-patterns`](https://github.com/banenaa/playwright-api-automation-patterns)** —
 the same API suite built twice, functional-style and class-first, against one
 OpenAPI contract.
 
-**[`playwright-ui-automation-patterns`](https://github.com/roasted-banana/playwright-ui-automation-patterns)** —
+**[`playwright-ui-automation-patterns`](https://github.com/banenaa/playwright-ui-automation-patterns)** —
 the same twenty UI journeys built twice, locator-first and page-first, against
 a public demo storefront.
 

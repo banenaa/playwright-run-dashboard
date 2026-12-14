@@ -10,7 +10,7 @@ import { c } from '../theme'
  * is public, so these point at it rather than at anything a clone would need to
  * change.
  */
-export const SOURCE_URL = 'https://github.com/roasted-banana/playwright-run-dashboard'
+export const SOURCE_URL = 'https://github.com/banenaa/playwright-run-dashboard'
 export const DECISIONS_URL = `${SOURCE_URL}/blob/main/docs/decisions.md`
 /** The portfolio this belongs to, which draws how it fits with both suites. */
 export const PORTFOLIO_URL = 'https://testbydesign.dev'
