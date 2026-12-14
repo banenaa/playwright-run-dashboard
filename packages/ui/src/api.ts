@@ -61,8 +61,8 @@ export const SUITE_LABELS: Record<Suite, string> = {
  * then sent every UI run's "exact tree" link to a 404.
  */
 export const SUITE_REPOS: Record<Suite, string> = {
-  api: 'https://github.com/roasted-banana/playwright-api-automation-patterns',
-  ui: 'https://github.com/roasted-banana/playwright-ui-automation-patterns',
+  api: 'https://github.com/banenaa/playwright-api-automation-patterns',
+  ui: 'https://github.com/banenaa/playwright-ui-automation-patterns',
 }
 
 export interface Run {

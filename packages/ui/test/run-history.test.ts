@@ -160,8 +160,8 @@ describe('suiteCommitUrl', () => {
    * rendered normally and went to a 404.
    */
   it.each([
-    ['api', 'https://github.com/roasted-banana/playwright-api-automation-patterns/commit/abc1234'],
-    ['ui', 'https://github.com/roasted-banana/playwright-ui-automation-patterns/commit/abc1234'],
+    ['api', 'https://github.com/banenaa/playwright-api-automation-patterns/commit/abc1234'],
+    ['ui', 'https://github.com/banenaa/playwright-ui-automation-patterns/commit/abc1234'],
   ] as const)('links a %s run to its own repository', (suite, expected) => {
     expect(suiteCommitUrl(suite, 'abc1234')).toBe(expected)
   })
