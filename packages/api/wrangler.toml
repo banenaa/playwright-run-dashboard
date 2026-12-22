@@ -9,9 +9,9 @@ compatibility_date = "2026-08-15"
 # account is needed to run or develop this — which is the difference between a
 # reader trying it in a minute and a reader closing the tab.
 #
-# `database_id` is read from the real D1 instance at deploy time; local
-# `wrangler dev` and `wrangler d1 migrations ... --local` resolve by
-# `database_name` instead, so this being a real id changes nothing locally.
+# `database_id` names this deployment's own database. To deploy a clone, create
+# one with `wrangler d1 create run-dashboard` and put its id here. Locally the id
+# only names the SQLite file, so this being a real one reaches nothing.
 
 [[d1_databases]]
 binding = "DB"
