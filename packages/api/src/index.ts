@@ -15,6 +15,7 @@ import { sweepStaleRuns } from './stale'
 import { pruneReports } from './retention'
 import { pruneOldDemoRuns } from './visitorKeys'
 import { pruneSandboxes } from './sandboxes'
+import { pruneAttempts } from './loginLimit'
 import pkg from '../package.json'
 
 /**
@@ -182,6 +183,9 @@ export default {
         }),
         pruneSandboxes(env.DB).then(({ sandboxes }) => {
           if (sandboxes > 0) console.log(`[prune] removed ${sandboxes} expired sandbox(es)`)
+        }),
+        pruneAttempts(env.DB).then((counters) => {
+          if (counters > 0) console.log(`[prune] removed ${counters} finished attempt counter(s)`)
         }),
         pruneOldDemoRuns(env.DB).then((runs) => {
           if (runs > 0)

@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest'
 import { env } from 'cloudflare:test'
 import { makeTestSandbox, migrate, request, sessionFor } from './helpers'
-import { LOGIN_ATTEMPTS_ALLOWED, LOGIN_WINDOW_MINUTES } from '../src/loginLimit'
+import { LOGIN_ATTEMPTS_ALLOWED, LOGIN_WINDOW_MINUTES, pruneAttempts } from '../src/loginLimit'
 import { adminKeyFor } from '../src/sandboxes'
 
 beforeAll(migrate)
@@ -80,5 +80,26 @@ describe('admin key limit', () => {
       .run()
 
     expect((await unlock(cookie, await adminKeyFor(env, sandbox.id))).status).toBe(200)
+  })
+
+  it('clears the counters whose window has passed, and none that still refuses', async () => {
+    const guesser = await listedAdmin()
+    await guessWrong(guesser.cookie, LOGIN_ATTEMPTS_ALLOWED)
+    const longAgo = new Date(Date.now() - (LOGIN_WINDOW_MINUTES + 1) * 60 * 1000).toISOString()
+    await env.DB.prepare(
+      `INSERT INTO login_attempts (client, attempts, window_start) VALUES ('finished', 3, ?1)`,
+    )
+      .bind(longAgo)
+      .run()
+
+    expect(await pruneAttempts(env.DB)).toBeGreaterThanOrEqual(1)
+
+    const finished = await env.DB.prepare(
+      `SELECT 1 FROM login_attempts WHERE client = 'finished'`,
+    ).first()
+    expect(finished).toBeNull()
+    // A sweep that dropped a live count would hand a guesser ten more tries.
+    const key = await adminKeyFor(env, guesser.sandbox.id)
+    expect((await unlock(guesser.cookie, key)).status).toBe(429)
   })
 })
