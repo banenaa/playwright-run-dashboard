@@ -1293,9 +1293,11 @@ that branched per suite would be a second thing to keep in step, and the two
 
 What differs is what they _mean_. The API suite's `scope` is a tag; the UI
 suite's is a spec file, because those journeys are grouped by file. Getting
-that wrong is not a loud failure — `--grep @auth` against file-grouped tests
-matches nothing, and Playwright reports "no tests found" as a **success with
-zero tests**. The dashboard would record a green run that asserted nothing.
+that wrong is loud and says the wrong thing: `--grep @auth` against file-grouped
+tests matches nothing, and Playwright fails the run with "No tests found". The
+dashboard would record a red run in which no test had failed. (This paragraph
+said until 22 December 2026 that Playwright calls it a success. It exits with 1,
+unless `--pass-with-no-tests` is given.)
 
 `integration-contract.test.ts` now holds both workflows' accepted values,
 copied by hand, and fails if this dashboard could offer a slice a workflow
@@ -1701,6 +1703,8 @@ pair, unlocks the Tag field, and sends the pair on.
   "No tests found", so it is loud rather than a green nothing, but the failure
   names no culprit. The form warns in its sentence; it cannot prevent the pair,
   because the tags live in the suites' specs and this repository cannot see them.
+  _Later:_ since decision 52 the form's runs are simulated and the simulation does
+  not check the pair, so the sentence speaks of a real run.
   Publishing a matrix of valid pairs from each suite would fix that, and is one
   more thing to keep in step across three repositories.
 - **Three repositories moved together.** Each has a check on its half
@@ -2747,9 +2751,12 @@ between them.
 
 **Trade-off.**
 
-- **A year is hard to undo.** A browser that has seen the header refuses http for this name until it expires, and
-  nothing sent from the server reaches it sooner. If the dashboard ever had to be served without https, every
-  returning visitor would see an error instead.
+- **On this name it changes nothing.** `.dev` is on the browsers' preload list as a whole, which decision 41 says
+  and this one missed until 22 December 2026: a browser never sends `runs.testbydesign.dev` a plain http request, on
+  the first visit or any other. The header is for a clone on another domain, and the next two costs are that clone's.
+- **A year is hard to undo.** A browser that has seen the header refuses http for the name until it expires, and
+  nothing sent from the server reaches it sooner. If the site ever had to be served without https, every returning
+  visitor would see an error instead.
 - **It protects returning visitors only.** The first visit is still the redirect; only `preload` closes that, and
   it is the part this decision leaves out.
 - **The Worker's responses do not carry it.** Browsers take HSTS from any https response on the name, and the pages
@@ -2804,6 +2811,7 @@ Twenty-six mutations (rows 298 to 323), each failing its own test.
 - **No new real runs until the suites report on their own.** The suites' workflows post a callback only for a run
   they were dispatched with, and nothing dispatches them now. Until their scheduled workflows send what ran, the
   dashboard shows the real runs it already has and no more. That change is in the other two repositories.
+  _Later:_ both suites have reported every day since late November 2026 (their decisions 12 and 13); see decision 53.
 - **A sandbox lasts a day and then is gone.** A visitor who comes back the next day finds an empty one. Longer would
   keep rows nobody returns to; shorter would lose a session mid-look.
 - **The limits are shared, not per visitor.** Sixty sandboxes an hour and five hundred alive, across everyone. A

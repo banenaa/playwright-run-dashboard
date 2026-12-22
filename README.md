@@ -215,9 +215,8 @@ The suite side needs `DASHBOARD_WEBHOOK_URL` as a repository variable and
 for the UI suite's (decision 50). A callback for a run this dashboard has not
 seen is recorded as a new real run when it says what ran — `suite`,
 `service`, `tags`, `ref` — which is how a suite's scheduled CI reports here
-(decision 52). **The suites' workflows do not send those yet**: until they do,
-the real runs shown are the ones recorded before the dashboard stopped
-dispatching.
+(decision 52). Both suites do, once a day, from their `on-demand.yml` (their
+decisions 12 and 13).
 
 For a real run's **report** to appear as well, it also needs
 `CLOUDFLARE_API_TOKEN` (scoped to object-write on the reports bucket, nothing

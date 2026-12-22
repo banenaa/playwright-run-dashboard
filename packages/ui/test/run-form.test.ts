@@ -121,8 +121,9 @@ describe('describeSelection', () => {
     expect(text).toContain('Runs the Items tests that are also tagged @smoke.')
   })
 
-  it('warns, before Run is pressed, that a pair nothing carries fails', () => {
-    expect(d('items', 'flow')).toContain('No tests found')
+  it('says that a real run of a pair nothing carries fails, and that this one does not check', () => {
+    expect(d('items', 'flow')).toContain('a real run fails with “No tests found”')
+    expect(d('items', 'flow')).toContain('this simulated one does not check')
     expect(d('items', 'all')).not.toContain('No tests found')
     expect(d('all', 'smoke')).not.toContain('No tests found')
   })

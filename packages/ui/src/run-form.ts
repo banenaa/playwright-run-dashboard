@@ -155,9 +155,9 @@ export async function submitRun(
  * Two dropdowns that combine are easy to misread — "items" and "@smoke" could
  * be a union or an intersection — so the form says which. It also says the one
  * thing it cannot know: whether any test carries both. The tags live in the
- * suites' specs and the dashboard cannot see them, so a pair nothing matches
- * is a run the suite fails with "No tests found", and the sentence is where
- * that is said before the button is pressed rather than after.
+ * suites' specs and the dashboard cannot see them. A real run of a pair nothing
+ * matches fails with "No tests found"; a run started here is simulated and does
+ * not check, and the sentence says both.
  */
 export function describeSelection(form: Pick<RunForm, 'suite' | 'service' | 'tags'>): string {
   const everyService = form.service === 'all'
@@ -168,7 +168,7 @@ export function describeSelection(form: Pick<RunForm, 'suite' | 'service' | 'tag
   if (everyService && everyTag) return 'Runs every test in the suite.'
   if (everyTag) return `Runs the ${what} tests.`
   if (everyService) return `Runs every test tagged ${tag}.`
-  return `Runs the ${what} tests that are also tagged ${tag}. If none carry both, the run fails with “No tests found”.`
+  return `Runs the ${what} tests that are also tagged ${tag}. If none carry both, a real run fails with “No tests found”; this simulated one does not check.`
 }
 
 /**

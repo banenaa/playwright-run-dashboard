@@ -46,9 +46,10 @@ sequenceDiagram
     W-->>V: the report
 ```
 
-**The suites' scheduled workflows do not post here yet.** Until they send a
-callback naming what ran, the real runs shown are the ones recorded before the
-dashboard stopped dispatching.
+Each suite's `on-demand.yml` runs once a day and posts here (their decisions 12
+and 13), so the real runs shown are at most a day or so old. GitHub starts a
+scheduled run hours late, and turns a schedule off after 60 days without
+activity in the repository.
 
 ## The contract with the suites
 
