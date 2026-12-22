@@ -230,14 +230,6 @@ Four things, each of which has gone stale before:
 - **The decisions Contents.** Every entry must match a heading in
   [`docs/decisions.md`](docs/decisions.md) — same number, same title, and an
   anchor GitHub resolves.
-- **What is offered against the contract test.** `SUITE_OPTIONS` in
-  [`options.ts`](packages/api/src/options.ts) is what the run form offers (it
-  reaches the form through `GET /runs/options`) and what a `curl` is told; `DASHBOARD_OFFERS` in
-  [`integration-contract.test.ts`](packages/api/test/integration-contract.test.ts)
-  is the hand-copied list that gets checked against both workflows. A slice
-  added to the dropdown and not to the copy is never tested against the
-  workflow that would refuse it — the contract test would still pass, having
-  been asked about a different list.
 
 This exists because the mistake happened twice in a week — the docs here said
 132 tests after the suite reached 140, and the companion repo said 82 after it

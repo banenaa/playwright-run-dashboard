@@ -153,8 +153,8 @@ runRoutes.post('/', async (c) => {
    * honour, and it is recorded whole.
    *
    * What is still not checked here is whether any test carries the pair. A
-   * combination nothing matches (`items` with `flow`) is a run the suite fails
-   * with "No tests found"; the API cannot know, because the tags live in the
+   * suite fails a combination nothing matches (`items` with `flow`) with "No
+   * tests found"; the simulated run does not, because the tags live in the
    * suites' specs and this repository cannot see them.
    */
   if (!REF_RE.test(ref)) {
