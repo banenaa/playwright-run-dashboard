@@ -526,7 +526,8 @@ runRoutes.get('/:id', async (c) => {
 runRoutes.delete('/:id', requireRole('admin'), refuseKeys('delete runs'), async (c) => {
   const id = c.req.param('id') as string
   // Only a run of the caller's own sandbox. A real run has no sandbox, so no
-  // visitor can delete one; retention is what removes those.
+  // visitor can delete one. Nothing here does: retention removes a real run's
+  // report and keeps the row.
   const result = await c.env.DB.prepare(`DELETE FROM runs WHERE id = ?1 AND sandbox_id = ?2`)
     .bind(id, c.get('sandboxId'))
     .run()

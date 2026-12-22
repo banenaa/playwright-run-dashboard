@@ -16,7 +16,9 @@ export const keyRoutes = new Hono<HonoEnv>()
  * Deliberately not delegated further. Handing out a credential is the decision
  * this whole feature exists to keep deliberate; a `qa` who could mint a
  * `qa`-level key has effectively been given the power to hand their own access
- * to anything that can hold a string. See decision 15.
+ * to anything that can hold a string. See decision 15. `POST /demo/keys` does let
+ * them mint one, narrow and short-lived, because every run it can start is
+ * simulated; decision 25 says why that is acceptable only here.
  *
  * `refuseKeys` is the other half of that, and it is not implied by the line
  * above it: a key carries a role, so `requireRole('admin')` admitted an
