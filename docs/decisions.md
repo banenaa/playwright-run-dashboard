@@ -1162,8 +1162,9 @@ it is the one thing the published password lets a stranger change.
 So `POST /runs` refuses a demo run once thirty have started in the last hour,
 with a 429. Deliberately generous: the number exists to stop a script, not to
 interrupt a visitor clicking Run a few times to see what happens, which is
-exactly what the button invites. The message names the way around it — clone
-the repo and run it locally, where there is no limit at all.
+exactly what the button invites. The message says when to try again. Until 22
+December 2026 it also said to clone the repo and run it locally "with no limit",
+which was never so: the limit is in the code, and a clone has it too.
 
 ### One shared bucket, not one per visitor
 
@@ -2025,9 +2026,8 @@ The key is **the demo role's own**:
   is what decision 22 already accepted and what these limits bound. The cost is
   rows in D1, swept at a week.
 - **The limits are blunt.** Twenty keys an hour across all visitors means a busy
-  hour can turn a visitor away who did nothing wrong. The message says so and
-  says to clone the repo, where there is no limit; a per-visitor limit would need
-  an identity the demo deliberately does not have.
+  hour can turn a visitor away who did nothing wrong, and the message says so. A
+  per-visitor limit would need an identity the demo deliberately does not have.
 - **The plaintext lives in the page.** Shown once and held in component state, so
   a refresh loses it and a screenshot of the panel contains a working key until
   it expires. A key with these limits is a small thing to leak, which is the

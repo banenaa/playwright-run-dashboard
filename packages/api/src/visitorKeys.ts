@@ -86,8 +86,8 @@ export async function issueVisitorKey(
         now,
       ),
       error:
-        'Keys have been issued as fast as they are allowed this hour. Try again within the hour — ' +
-        'or clone the repo and run it locally with no limit.',
+        'Keys have been issued as fast as they are allowed this hour, across all visitors. ' +
+        'Try again within the hour.',
     }
   }
   if ((live?.n ?? 0) >= VISITOR_KEYS_PER_SANDBOX) {

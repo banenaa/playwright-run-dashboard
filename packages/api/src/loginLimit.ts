@@ -52,3 +52,20 @@ export async function refundAttempt(db: D1Database, client: string): Promise<voi
     .bind(client)
     .run()
 }
+
+/**
+ * Removes the counters whose window has passed, and says how many.
+ *
+ * Such a row decides nothing: the next attempt would start it over at one. Left
+ * alone it stays for ever, because the account it counts belongs to a sandbox
+ * that is gone within a day. The cut-off is the one `chargeAttempt` uses, so no
+ * count that still holds is dropped.
+ */
+export async function pruneAttempts(db: D1Database, now: number = Date.now()): Promise<number> {
+  const windowOpenedAfter = new Date(now - LOGIN_WINDOW_MINUTES * 60 * 1000).toISOString()
+  const result = await db
+    .prepare(`DELETE FROM login_attempts WHERE window_start <= ?1`)
+    .bind(windowOpenedAfter)
+    .run()
+  return result.meta.changes
+}

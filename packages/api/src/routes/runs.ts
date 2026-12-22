@@ -234,9 +234,7 @@ runRoutes.post('/', async (c) => {
     })
     return c.json(
       {
-        error:
-          'This sandbox has run its hourly limit. It resets within the hour — ' +
-          'or clone the repo and run it locally with no limit at all.',
+        error: `This sandbox has started ${SANDBOX_RUNS_PER_HOUR} runs in the last hour, which is its limit. Try again within the hour.`,
       },
       429,
       { 'Retry-After': String(retryAfter) },
