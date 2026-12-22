@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import {
+  ResultBar,
   RunHistory,
   triggeredLabel,
   relative,
@@ -392,5 +393,22 @@ describe('the scope beside the heading', () => {
 
     expect(html).toContain('CI and this sandbox · main branch only')
     expect(html).not.toContain('your role')
+  })
+})
+
+/**
+ * A test that failed and then passed is inside `passed`, so the count beside it
+ * is the only thing on a green row that says the suite is getting unreliable.
+ */
+describe('the flaky count on a row', () => {
+  const row = (flaky: number) =>
+    renderToStaticMarkup(createElement(ResultBar, { run: runRow({ status: 'passed', flaky }) }))
+
+  it('says how many tests passed only on a retry', () => {
+    expect(row(2)).toContain('2 flaky')
+  })
+
+  it('says nothing when none did', () => {
+    expect(row(0)).not.toContain('flaky')
   })
 })

@@ -1,3 +1,4 @@
+import { parseDetails } from './details'
 /**
  * Worker bindings and the shapes crossing the wire.
  *
@@ -166,6 +167,13 @@ export interface RunView {
    * report link opens the shared sample report rather than this run's.
    */
   simulated: boolean
+  /**
+   * How many tests passed only on a retry, up to the twenty a callback may name.
+   * They are inside `passed`, so without this a suite whose tests are becoming
+   * unreliable looks the same as one whose tests are not. 0 also covers a
+   * callback from a workflow that does not say.
+   */
+  flaky: number
 }
 
 export interface CreateRunRequest {
@@ -203,10 +211,12 @@ export interface WebhookPayload {
   suiteSha?: string
   /**
    * Which tests failed, when the workflow says. Untrusted text in a signed
-   * envelope: `sanitizeFailures` bounds it before it is stored.
+   * envelope: `sanitizeDetails` bounds it before it is stored.
    */
   failures?: unknown
   failuresOmitted?: unknown
+  /** Which tests passed only on a retry: the same shape, and as untrusted. */
+  flaky?: unknown
   /**
    * What ran, for a run the dashboard did not start. A suite's scheduled CI
    * sends these so its result can be recorded as a new real run (decision 52);
@@ -241,4 +251,5 @@ export const toView = (row: RunRow, reportUrl: string | null): RunView => ({
   suiteVersion: row.suite_version,
   suiteSha: row.suite_sha,
   simulated: row.simulated === 1,
+  flaky: parseDetails(row.details)?.flaky?.length ?? 0,
 })

@@ -18,7 +18,7 @@ result is the one who did it. Nothing starts a real workflow and there are no
 passwords. The real runs the suites' own CI reports are shown beside every
 sandbox's, and no visitor can change them.
 
-**Version 1.3.0.** 1.0.0 (4 September) was complete against its own scope:
+**Version 1.4.0.** 1.0.0 (4 September) was complete against its own scope:
 four roles, the run gate, signed callbacks and scoped report links, all
 deployed. 1.1.0 added a second suite, API keys and a sandbox key for visitors,
 QA's release branches, a redesigned page, reports fenced off from the API, and
@@ -29,7 +29,10 @@ the page itself, from two reviews of the live site: status colours measured as
 marks and for colour blindness, one type scale, a run form in which no choice is
 cut and Run stays on a phone's first screen, whole tap areas on a touch screen,
 and one way to choose one of a few things — each in
-[`docs/decisions.md`](docs/decisions.md) (45 to 47) or its commit.
+[`docs/decisions.md`](docs/decisions.md) (45 to 47) or its commit. 1.4.0
+(22 December) makes the whole thing a demo with a sandbox for each visitor
+(decision 52), adds the real runs the suites report from their own CI, and names
+the tests in a run that passed only on a retry (decision 54).
 The deployment reports its own version at `GET /health`, so "which one is
 running?" is answerable without signing in.
 
@@ -85,7 +88,7 @@ packages/ui     React + Vite
 
 ```bash
 pnpm verify        # what CI runs: format, lint, types, tests, claims
-pnpm test          # 1137 tests — 602 in the Worker, 535 in the UI
+pnpm test          # 1147 tests — 607 in the Worker, 540 in the UI
 pnpm check:claims  # fails if these docs advertise a count that has gone stale
 ```
 
@@ -94,12 +97,12 @@ half of what matters here (visibility enforced in SQL, R2 cleanup on delete, the
 simulator's overwrite guard) is invisible to a fake `prepare()`. See
 [decision 8](docs/decisions.md#8-tests-run-inside-workerd-against-real-d1-and-r2).
 
-Every test was proven able to fail. In all, 384 deliberate mutations — deleting
+Every test was proven able to fail. In all, 393 deliberate mutations — deleting
 the privilege-escalation guard, signing the webhook body without its timestamp,
 dropping the visibility clause — were run and watched; the few that turned out to
-change nothing are recorded as that. 328 of them are written down one by one in
+change nothing are recorded as that. 337 of them are written down one by one in
 [`docs/mutations.md`](docs/mutations.md), with the commit that ran each and the
-message it produced; that file also says plainly which of the 384 are _not_
+message it produced; that file also says plainly which of the 393 are _not_
 recorded, and why they cannot be. Two real bugs came out of writing them:
 [decision 9](docs/decisions.md#9-the-bugs-the-tests-actually-found).
 

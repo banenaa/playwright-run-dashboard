@@ -11,8 +11,12 @@ import type { Run, RunDetails, RunStatus } from './api'
  * is none.
  */
 
-/** Only a run that failed can have named tests; the other two have no list to fetch. */
-export const hasFailureList = (status: RunStatus): boolean => status === 'failed'
+/**
+ * Whether there are named tests to fetch: a run that failed has them, and so
+ * does one that passed with a test that needed a retry.
+ */
+export const hasTestList = (run: Pick<Run, 'status' | 'flaky'>): boolean =>
+  run.status === 'failed' || run.flaky > 0
 
 /** Whether the row has anything to explain at all. */
 export const needsExplaining = (status: RunStatus): boolean =>
@@ -48,6 +52,10 @@ export function failureSummary(
     ? `${shown} failure${shown === 1 ? '' : 's'} named. The run reports ${failed}.`
     : `${shown} failure${shown === 1 ? '' : 's'}`
 }
+
+/** The line above the tests that passed only on a retry. */
+export const flakySummary = (n: number): string =>
+  `${n} test${n === 1 ? '' : 's'} failed first and passed on a retry`
 
 /** `items/list.spec.ts:12`, or the file alone when no line was reported. */
 export const where = (f: { file: string; line?: number }): string =>

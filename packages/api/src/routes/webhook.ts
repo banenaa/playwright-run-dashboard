@@ -3,7 +3,7 @@ import type { Bindings, HonoEnv, Suite, WebhookPayload } from '../types'
 import { REPORTABLE_STATUSES, isReportableStatus } from '../types'
 import { verifyHmac } from '../crypto'
 import { DEV_WEBHOOK_SECRET } from '../config'
-import { sanitizeFailures } from '../details'
+import { sanitizeDetails } from '../details'
 import { isSuite } from '../types'
 import type { Context } from 'hono'
 
@@ -152,7 +152,7 @@ webhookRoutes.post('/', async (c) => {
       // malformed still has to deliver its totals. COALESCEd like the rest, so a
       // callback without it keeps what an earlier one said.
       (() => {
-        const details = sanitizeFailures(payload.failures, payload.failuresOmitted)
+        const details = sanitizeDetails(payload.failures, payload.failuresOmitted, payload.flaky)
         return details ? JSON.stringify(details) : null
       })(),
       allowedSuite,
@@ -229,7 +229,7 @@ async function recordCiRun(
 
   const finished = new Date()
   const started = new Date(finished.getTime() - (payload.durationMs ?? 0))
-  const details = sanitizeFailures(payload.failures, payload.failuresOmitted)
+  const details = sanitizeDetails(payload.failures, payload.failuresOmitted, payload.flaky)
   const inserted = await c.env.DB.prepare(
     `INSERT INTO runs (id, suite, service, tags, triggered_by, status, ref, started_at, finished_at,
                        total, passed, failed, duration_ms, report_path, workflow_url,

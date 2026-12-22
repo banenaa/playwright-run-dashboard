@@ -48,6 +48,7 @@ export function run(overrides: Partial<Run> = {}): Run {
     suiteSha: null,
     simulated: false,
     viaKey: false,
+    flaky: 0,
     ...overrides,
   }
 }

@@ -21,9 +21,9 @@ review half is where the value was:
   believed.
 
 The discipline that made this work: **nothing is described as passing until it
-has been seen to fail for the right reason.** In all, 384 deliberate mutations
+has been seen to fail for the right reason.** In all, 393 deliberate mutations
 were run and watched, and the few that turned out to change nothing are
-recorded as that. 328 are listed with their evidence in [mutations.md](mutations.md), which also
+recorded as that. 337 are listed with their evidence in [mutations.md](mutations.md), which also
 states which are not, and why that gap is left open rather than filled in.
 
 ## The companion repositories

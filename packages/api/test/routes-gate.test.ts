@@ -77,6 +77,17 @@ describe('POST /runs — the gate', () => {
     expect(response.status).toBe(503)
     expect(body.gate.opensAt).toBe(future)
     expect(body.error).toContain(future)
+    // For a script, which reads the header and not the sentence.
+    const wait = Number(response.headers.get('Retry-After'))
+    expect(wait).toBeGreaterThan(3_500)
+    expect(wait).toBeLessThanOrEqual(3_600)
+  })
+
+  it('gives no wait when nobody has said when the gate reopens', async () => {
+    await setGate('closed')
+    const response = await createRun('dev', 'items')
+    expect(response.status).toBe(503)
+    expect(response.headers.get('Retry-After')).toBeNull()
   })
 
   it('lets dev run inside an open window', async () => {

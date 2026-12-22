@@ -23,6 +23,8 @@ export interface RunDetails {
   failures: RunFailure[]
   /** Failures the workflow left out because there were more than it sends. */
   omitted: number
+  /** Tests that failed and then passed on a retry. Absent when there were none. */
+  flaky?: RunFailure[]
 }
 
 export const MAX_FAILURES = 20
@@ -37,20 +39,11 @@ const TAG = /^[a-z][a-z0-9-]{0,39}$/
 const cut = (value: unknown, limit: number): string =>
   typeof value === 'string' ? value.trim().slice(0, limit) : ''
 
-/**
- * What to store for a callback's `failures`, or null when there is nothing.
- *
- * An entry with no title is dropped (it says nothing), the rest are cut to
- * size, and anything beyond twenty is counted into `omitted` rather than kept —
- * a workflow that sends a hundred must not be able to store a hundred.
- * `omitted` is the workflow's own count plus whatever this dropped.
- */
-export function sanitizeFailures(failures: unknown, omitted: unknown): RunDetails | null {
-  if (!Array.isArray(failures)) return null
-
+/** One list of tests, bounded: what is kept, and how many were left over. */
+function sanitizeTests(tests: unknown): { kept: RunFailure[]; dropped: number } {
   const kept: RunFailure[] = []
   let dropped = 0
-  for (const entry of failures) {
+  for (const entry of Array.isArray(tests) ? tests : []) {
     const e = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>
     const title = cut(e.title, MAX_TITLE)
     if (!title || kept.length >= MAX_FAILURES) {
@@ -70,11 +63,38 @@ export function sanitizeFailures(failures: unknown, omitted: unknown): RunDetail
       message: cut(e.message, MAX_MESSAGE),
     })
   }
+  return { kept, dropped }
+}
 
-  if (kept.length === 0) return null
+/**
+ * What to store for a callback's `failures` and `flaky`, or null when both are
+ * empty.
+ *
+ * An entry with no title is dropped (it says nothing), the rest are cut to
+ * size, and anything beyond twenty is counted into `omitted` rather than kept —
+ * a workflow that sends a hundred must not be able to store a hundred.
+ * `omitted` is the workflow's own count plus whatever this dropped, and counts
+ * failures only.
+ *
+ * `flaky` is the tests that failed and then passed on a retry. They are in the
+ * run's `passed`, so without this list a suite whose tests are getting
+ * unreliable looks exactly like one whose tests are not.
+ */
+export function sanitizeDetails(
+  failures: unknown,
+  omitted: unknown,
+  flaky: unknown = undefined,
+): RunDetails | null {
+  const failed = sanitizeTests(failures)
+  const retried = sanitizeTests(flaky).kept
+  if (failed.kept.length === 0 && retried.length === 0) return null
 
   const said = typeof omitted === 'number' && Number.isInteger(omitted) && omitted > 0 ? omitted : 0
-  return { failures: kept, omitted: Math.min(MAX_OMITTED, said + dropped) }
+  return {
+    failures: failed.kept,
+    omitted: failed.kept.length === 0 ? 0 : Math.min(MAX_OMITTED, said + failed.dropped),
+    ...(retried.length > 0 ? { flaky: retried } : {}),
+  }
 }
 
 /** The stored column back into the shape the API returns. Never throws. */
@@ -83,8 +103,8 @@ export function parseDetails(stored: string | null): RunDetails | null {
   try {
     const parsed = JSON.parse(stored) as unknown
     if (!parsed || typeof parsed !== 'object') return null
-    const { failures, omitted } = parsed as { failures?: unknown; omitted?: unknown }
-    return sanitizeFailures(failures, omitted)
+    const { failures, omitted, flaky } = parsed as Record<string, unknown>
+    return sanitizeDetails(failures, omitted, flaky)
   } catch {
     return null
   }
