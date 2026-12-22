@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeAll } from 'vitest'
-import { migrate, postWebhook, seedRun, statusOf, request } from './helpers'
+import { as, migrate, postWebhook, seedRun, statusOf, request } from './helpers'
 import { env } from 'cloudflare:test'
 import { signReportToken } from '../src/crypto'
 import { DEV_TOKEN_SECRET } from '../src/config'
@@ -77,6 +77,68 @@ describe('the callback the suite workflow sends', () => {
       suite_version: '1.0.0',
       suite_sha: '0f2c1ab',
     })
+  })
+
+  /*
+   * The path every real result takes today. The run is new to the dashboard, so
+   * the callback also says what ran, and the answer is 201. Every field a daily
+   * run sends is here, so a column that stops being filled goes red. `flaky` comes
+   * from the UI suite alone: the API suite does not retry, so it has none to name.
+   */
+  it('records a daily run it has never seen, with everything the workflow sends', async () => {
+    const id = `ci-ui-${Date.now()}-1`
+    const flaky = [
+      {
+        title: 'the menu opens',
+        file: 'navigation.spec.ts',
+        line: 12,
+        style: 'page-first',
+        tags: ['smoke'],
+        message: 'expect(locator).toBeVisible() failed',
+      },
+    ]
+    const response = await postWebhook({
+      runId: id,
+      status: 'passed',
+      total: 42,
+      passed: 42,
+      failed: 0,
+      durationMs: 41_200,
+      reportPath: `runs/${id}/index.html`,
+      workflowUrl: 'https://github.com/owner/repo/actions/runs/125',
+      suiteVersion: '1.0.0',
+      suiteSha: '0f2c1ab',
+      failures: [],
+      failuresOmitted: 0,
+      flaky,
+      suite: 'ui',
+      service: 'all',
+      tags: 'all',
+      ref: 'main',
+    })
+    expect(response.status).toBe(201)
+
+    const seen = await (await as('dev', `/runs/${id}`)).json()
+    expect(seen).toMatchObject({
+      id,
+      suite: 'ui',
+      service: 'all',
+      tags: 'all',
+      ref: 'main',
+      status: 'passed',
+      total: 42,
+      passed: 42,
+      failed: 0,
+      flaky: 1,
+      durationMs: 41_200,
+      workflowUrl: 'https://github.com/owner/repo/actions/runs/125',
+      suiteVersion: '1.0.0',
+      suiteSha: '0f2c1ab',
+      simulated: false,
+      triggeredBy: 'ci',
+      details: { failures: [], omitted: 0, flaky },
+    })
+    expect((seen as { reportUrl: string }).reportUrl).toContain(`/reports/${id}/`)
   })
 
   it('accepts a failed run, which the workflow reports the same way', async () => {

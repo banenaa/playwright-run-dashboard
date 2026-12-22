@@ -39,8 +39,16 @@ export interface AuditRow {
   detail: string | null
 }
 
-/** The newest this many are kept per sandbox when it is read; a day's sandbox holds few. */
-export const AUDIT_PAGE = 100
+/**
+ * The newest this many are kept per sandbox, and shown.
+ *
+ * Kept, not only shown: a visitor writes to this table by changing a role or
+ * closing the gate, and neither has a limit of its own, so a loop could fill the
+ * database a row at a time for the day its sandbox lives. The cost is that the
+ * same loop pushes out what came before it — of its own sandbox's log, and
+ * nobody else's.
+ */
+export const AUDIT_KEEP = 100
 
 export async function record(
   db: D1Database,
@@ -50,12 +58,19 @@ export async function record(
   detail: string | null = null,
 ): Promise<void> {
   try {
-    await db
-      .prepare(
-        `INSERT INTO audit_log (sandbox_id, at, actor, action, detail) VALUES (?1, ?2, ?3, ?4, ?5)`,
-      )
-      .bind(sandboxId, new Date().toISOString(), actor, action, detail)
-      .run()
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO audit_log (sandbox_id, at, actor, action, detail) VALUES (?1, ?2, ?3, ?4, ?5)`,
+        )
+        .bind(sandboxId, new Date().toISOString(), actor, action, detail),
+      db
+        .prepare(
+          `DELETE FROM audit_log WHERE sandbox_id = ?1 AND id <= (
+             SELECT id FROM audit_log WHERE sandbox_id = ?1 ORDER BY id DESC LIMIT 1 OFFSET ?2)`,
+        )
+        .bind(sandboxId, AUDIT_KEEP),
+    ])
   } catch (error) {
     console.error('audit write failed', action, error)
   }
@@ -64,7 +79,7 @@ export async function record(
 export async function readAudit(db: D1Database, sandboxId: string): Promise<AuditRow[]> {
   const { results } = await db
     .prepare(`SELECT * FROM audit_log WHERE sandbox_id = ?1 ORDER BY id DESC LIMIT ?2`)
-    .bind(sandboxId, AUDIT_PAGE)
+    .bind(sandboxId, AUDIT_KEEP)
     .all<AuditRow>()
   return results
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_FAILURES, parseDetails, sampleFailures, sanitizeFailures } from '../src/details'
+import { MAX_FAILURES, parseDetails, sampleFailures, sanitizeDetails } from '../src/details'
 
 /**
  * What a callback's failure list is allowed to become.
@@ -19,25 +19,25 @@ const failure = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-describe('sanitizeFailures', () => {
+describe('sanitizeDetails', () => {
   it('keeps a well-formed failure as it is', () => {
-    expect(sanitizeFailures([failure()], 0)).toEqual({ failures: [failure()], omitted: 0 })
+    expect(sanitizeDetails([failure()], 0)).toEqual({ failures: [failure()], omitted: 0 })
   })
 
   it('has nothing to store when there are no failures, or no list at all', () => {
-    expect(sanitizeFailures([], 0)).toBeNull()
-    expect(sanitizeFailures(undefined, undefined)).toBeNull()
-    expect(sanitizeFailures('not a list', 3)).toBeNull()
-    expect(sanitizeFailures({ title: 'x' }, 0)).toBeNull()
+    expect(sanitizeDetails([], 0)).toBeNull()
+    expect(sanitizeDetails(undefined, undefined)).toBeNull()
+    expect(sanitizeDetails('not a list', 3)).toBeNull()
+    expect(sanitizeDetails({ title: 'x' }, 0)).toBeNull()
   })
 
   it('drops an entry that says nothing, and keeps the rest', () => {
-    const r = sanitizeFailures([failure({ title: '   ' }), null, 7, failure({ title: 'b' })], 0)
+    const r = sanitizeDetails([failure({ title: '   ' }), null, 7, failure({ title: 'b' })], 0)
     expect(r?.failures.map((f) => f.title)).toEqual(['b'])
   })
 
   it('cuts every text to its limit', () => {
-    const r = sanitizeFailures(
+    const r = sanitizeDetails(
       [
         failure({
           title: 't'.repeat(900),
@@ -57,37 +57,36 @@ describe('sanitizeFailures', () => {
   /** A workflow that sends a hundred must not be able to store a hundred. */
   it('keeps twenty and counts the rest into omitted', () => {
     const many = Array.from({ length: MAX_FAILURES + 5 }, (_, i) => failure({ title: `t${i}` }))
-    const r = sanitizeFailures(many, 0)!
+    const r = sanitizeDetails(many, 0)!
     expect(r.failures).toHaveLength(MAX_FAILURES)
     expect(r.omitted).toBe(5)
   })
 
   it('adds the workflow’s own count of what it left out', () => {
     const many = Array.from({ length: MAX_FAILURES + 5 }, (_, i) => failure({ title: `t${i}` }))
-    expect(sanitizeFailures(many, 40)!.omitted).toBe(45)
-    expect(sanitizeFailures([failure()], 7)!.omitted).toBe(7)
+    expect(sanitizeDetails(many, 40)!.omitted).toBe(45)
+    expect(sanitizeDetails([failure()], 7)!.omitted).toBe(7)
   })
 
   it.each([-3, 1.5, 'many', null, Number.NaN])('ignores an omitted count of %j', (omitted) => {
-    expect(sanitizeFailures([failure()], omitted)!.omitted).toBe(0)
+    expect(sanitizeDetails([failure()], omitted)!.omitted).toBe(0)
   })
 
   it('caps an absurd omitted count rather than storing it', () => {
-    expect(sanitizeFailures([failure()], 5_000_000)!.omitted).toBe(1_000_000)
+    expect(sanitizeDetails([failure()], 5_000_000)!.omitted).toBe(1_000_000)
   })
 
   it('keeps a line only when it is a positive whole number', () => {
-    expect(sanitizeFailures([failure({ line: 7 })], 0)!.failures[0]).toHaveProperty('line', 7)
+    expect(sanitizeDetails([failure({ line: 7 })], 0)!.failures[0]).toHaveProperty('line', 7)
     for (const line of [0, -1, 2.5, '12', null]) {
-      expect(
-        sanitizeFailures([failure({ line })], 0)!.failures[0],
-        String(line),
-      ).not.toHaveProperty('line')
+      expect(sanitizeDetails([failure({ line })], 0)!.failures[0], String(line)).not.toHaveProperty(
+        'line',
+      )
     }
   })
 
   it('keeps only tags that look like tags, and at most ten', () => {
-    const r = sanitizeFailures(
+    const r = sanitizeDetails(
       [
         failure({
           tags: ['smoke', '<script>', 'UPPER', 'a b', 5, 'items', ...'abcdefghijkl'.split('')],
@@ -101,12 +100,29 @@ describe('sanitizeFailures', () => {
     expect(r.tags.length).toBeLessThanOrEqual(10)
   })
 
+  /** A run can pass and still have something to say: a test that needed two tries. */
+  it('keeps the flaky tests when nothing failed, and invents no list when there are none', () => {
+    const flaky = [failure({ title: 'wobbles' })]
+    const stored = sanitizeDetails([], 0, flaky)
+    expect(stored).toEqual({ failures: [], omitted: 0, flaky })
+    expect(parseDetails(JSON.stringify(stored))).toEqual(stored)
+    expect(sanitizeDetails([failure()], 0, [])).not.toHaveProperty('flaky')
+    expect(sanitizeDetails([], 0, 'not a list')).toBeNull()
+  })
+
+  it('bounds the flaky tests as it bounds the failures', () => {
+    const many = Array.from({ length: MAX_FAILURES + 5 }, (_, i) => failure({ title: `t${i}` }))
+    const r = sanitizeDetails([], 0, many)!
+    expect(r.flaky).toHaveLength(MAX_FAILURES)
+    expect(r.omitted).toBe(0)
+  })
+
   it('treats a missing tag list as none', () => {
-    expect(sanitizeFailures([failure({ tags: undefined })], 0)!.failures[0]!.tags).toEqual([])
+    expect(sanitizeDetails([failure({ tags: undefined })], 0)!.failures[0]!.tags).toEqual([])
   })
 
   it('does not keep fields it was not told about', () => {
-    const r = sanitizeFailures([failure({ secret: 'x', __proto__: { y: 1 } })], 0)!.failures[0]!
+    const r = sanitizeDetails([failure({ secret: 'x', __proto__: { y: 1 } })], 0)!.failures[0]!
     expect(Object.keys(r).sort()).toEqual(['file', 'line', 'message', 'style', 'tags', 'title'])
   })
 })
@@ -156,7 +172,7 @@ describe('sampleFailures', () => {
   it('produces failures that survive the same sanitising as a real callback', () => {
     for (const suite of ['api', 'ui'] as const) {
       const sample = sampleFailures(suite, 3)!
-      expect(sanitizeFailures(sample.failures, sample.omitted)).toEqual(sample)
+      expect(sanitizeDetails(sample.failures, sample.omitted)).toEqual(sample)
     }
   })
 })

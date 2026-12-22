@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import {
   failureSummary,
-  hasFailureList,
+  flakySummary,
+  hasTestList,
   needsExplaining,
   problemNote,
   where,
@@ -38,11 +39,16 @@ describe('which runs have something to explain', () => {
     for (const s of ['passed', 'queued', 'running'] as const) expect(needsExplaining(s)).toBe(false)
   })
 
-  it('has a list of failing tests only for a run that failed', () => {
-    expect(hasFailureList('failed')).toBe(true)
-    for (const s of ['passed', 'error', 'timeout', 'queued', 'running'] as const) {
-      expect(hasFailureList(s)).toBe(false)
+  it('has a list of tests for a run that failed, and for no other without a retry', () => {
+    expect(hasTestList({ status: 'failed', flaky: 0 })).toBe(true)
+    for (const status of ['passed', 'error', 'timeout', 'queued', 'running'] as const) {
+      expect(hasTestList({ status, flaky: 0 })).toBe(false)
     }
+  })
+
+  /** A green run is where a flaky test hides: nothing else on the row says so. */
+  it('has one for a run that passed with a test that needed a retry', () => {
+    expect(hasTestList({ status: 'passed', flaky: 1 })).toBe(true)
   })
 })
 
@@ -154,9 +160,28 @@ describe('FailureList', () => {
     expect(out).not.toContain('border-radius:5px')
   })
 
+  it('lists a flaky test apart from the failures, and not as one', () => {
+    const details = {
+      failures: [failure({ title: 'broken' })],
+      omitted: 0,
+      flaky: [failure({ title: 'wobbles' })],
+    }
+    const both = html({ state: 'ready', details }, run({ status: 'failed', failed: 1, flaky: 1 }))
+    expect(both).toMatch(/aria-label="Failures".*broken.*aria-label="Flaky tests".*wobbles/)
+    expect(both).toContain('>1 failure<')
+
+    const green = html(
+      { state: 'ready', details: { ...details, failures: [] } },
+      run({ status: 'passed', flaky: 1 }),
+    )
+    expect(green).toContain(flakySummary(1))
+    expect(green).not.toContain('aria-label="Failures"')
+    expect(green).not.toContain('did not say which tests failed')
+  })
+
   it('says when it has not loaded yet, and when it could not', () => {
-    expect(html({ state: 'loading' })).toContain('Loading the failures')
-    expect(html({ state: 'failed' })).toContain('Could not load the failures')
+    expect(html({ state: 'loading' })).toContain('Loading the tests')
+    expect(html({ state: 'failed' })).toContain('Could not load the tests')
   })
 
   it('says the result did not name them, and points at the report only when there is one', () => {
@@ -187,12 +212,16 @@ describe('RunProblem', () => {
     expect(render(run({ status: 'timeout' }))).toContain('thirty minutes')
   })
 
+  it('loads the list for a run that passed on a retry', () => {
+    expect(render(run({ status: 'passed', flaky: 1 }))).toContain('Loading')
+  })
+
   it('says nothing for a run that passed', () => {
     expect(render(run({ status: 'passed' }))).toBe('')
   })
 
   it('starts by saying it is loading for a run that failed', () => {
-    expect(render(run({ status: 'failed' }))).toContain('Loading the failures')
+    expect(render(run({ status: 'failed' }))).toContain('Loading the tests')
   })
 })
 

@@ -68,6 +68,7 @@ demo.
 51. [The UI asks for https and for no device access](#51-the-ui-asks-for-https-and-for-no-device-access)
 52. [A demo throughout: a sandbox for each visitor](#52-a-demo-throughout-a-sandbox-for-each-visitor)
 53. [Each run says whether it is real, and one card states the figures](#53-each-run-says-whether-it-is-real-and-one-card-states-the-figures)
+54. [A test that passed on a retry is named, and not failed](#54-a-test-that-passed-on-a-retry-is-named-and-not-failed)
 
 ---
 
@@ -337,13 +338,14 @@ Found only by testing a _correctly signed_ callback; every test up to that point
 had checked that bad signatures were rejected, which is the easy half. Fixed
 with `WHERE status IN ('queued', 'running')`.
 
-**Every test here was proven able to fail.** In all, 384 mutations were introduced
+**Every test here was proven able to fail.** In all, 393 mutations were introduced
 one at a time — deleting the escalation guard, signing the body without the
 timestamp, dropping the visibility clause, widening `dev` to every branch — and
-each produced a failure naming the right behaviour. A green suite that has never
+each produced a failure naming the right behaviour, except two that changed
+nothing a caller could see and stayed green. A green suite that has never
 been watched go red is a suite with unknown coverage.
 
-328 of those are recorded individually in
+337 of those are recorded individually in
 [`mutations.md`](mutations.md). The rest were run without being written down,
 and that file says so rather than reconstructing them — a claim about work done
 is worth exactly what can be checked, and the checkable part is now separated
@@ -1259,7 +1261,7 @@ which was never so: the limit is in the code, and a clone has it too.
 
 A demo session carries no identity beyond its role; that is the point of it.
 There is nothing honest to key a per-caller bucket on. IP is the usual answer
-and is both spoofable and shared by everyone behind one NAT, so it would punish
+and is shared by everyone behind one NAT, so it would punish
 an office while barely inconveniencing a script.
 
 The cost is real and worth stating: one person hammering the demo can lock the
@@ -1579,7 +1581,7 @@ the ninety-nine was, until now, handed a sentence.
 
 **Decision.** Recover what the commit history actually holds, write it down, and
 state the shortfall in the same breath. `docs/mutations.md` lists them one per
-row — forty-five when it was written, 328 now — with the commit that
+row — forty-five when it was written, 337 now — with the commit that
 ran each, what was changed, and the message it produced. Two further commits
 counted four more without describing them, which is noted rather than guessed
 at. The remaining fifty were run during development and never written down.
@@ -1639,8 +1641,9 @@ The count lives in D1 (migration 0009), one row per address.
 
 ### Per address, and why decision 22 said the opposite
 
-Decision 22 refused to key the demo limit on IP: spoofable, and shared by
-everyone behind one NAT. Neither reason transfers whole.
+Decision 22 refused to key the demo limit on IP: spoofable, it said, and shared
+by everyone behind one NAT. The first was never true here and has been taken out
+of decision 22; the second does not transfer whole.
 
 The address here is `CF-Connecting-IP`, which Cloudflare sets and overwrites,
 so a caller cannot choose it. The NAT cost is real and is listed below. What
@@ -2171,7 +2174,7 @@ The key is **the demo role's own**:
   hundred live; and the demo's existing thirty-runs-an-hour limit still applies
   to everything it starts. Shared, not per visitor, for the reason decision 22
   gives: a demo session carries no identity to key a bucket on, and an address
-  is spoofable and shared by every NAT.
+  is shared by everyone behind one NAT.
 - **It stays out of the admin's way.** Sandbox keys are marked and left out of
   `GET /keys`; visitors mint them by the hundred and they would bury the real
   credentials. The demo's runs older than a week are swept with them.
@@ -3040,6 +3043,38 @@ Five mutations (rows 324 to 328), each failing its own test.
   run recorded wrongly would be labelled wrongly, and nothing on the page can check it.
 - **The open trend card no longer says what failed in words.** The red bars and the Failing tile carry it; someone
   who reads a chart poorly loses the sentence that said it outright.
+
+---
+
+## 54. A test that passed on a retry is named, and not failed
+
+The UI suite retries a failed test once in CI. A test that fails and then passes is counted as passed, and that was
+all the dashboard was told: a run in which three tests needed two tries read `42 / 42`, the same as one in which none
+did. The suite's own configuration says a test that only passes on a retry is lying, and the place its results are read
+was the place that did not say so.
+
+**Decision.** The callback carries a second list, `flaky`, in the shape of `failures` and bounded the same way. The row
+says how many (`42 / 42 · 1 flaky`), and opening it names them with the message of the attempt that failed. The run
+stays green.
+
+**Why not fail the run.** Playwright can: `failOnFlakyTests`. The site under test is somebody else's, over the public
+network, and a slow answer from it is not a defect in the suite or in the site. A daily run that is red once a week for
+that reason teaches its reader to ignore red.
+
+**Why no new column.** The list goes into the `details` JSON that already holds the failures, so there is no migration
+and no moment in a deploy when the Worker asks for a column the database lacks. The count on the row is read from the
+list, which is why it stops at twenty.
+
+The activity log is bounded in the same change. It is written by whoever changes a role or closes the gate, without a
+limit, so a loop could have filled the shared database for a day; each sandbox now keeps its newest 100 entries. A
+closed gate also sends `Retry-After` when its window says when it opens. Nine mutations (rows 329 to 337).
+
+**Trade-off.**
+
+- **Amber on a green run is easy to live with.** Nothing forces anyone to act on it, which a red run would.
+- **The trend and the pass rate do not count it.** A suite that is getting worse shows in the rows and not in the chart.
+- **A visitor can push old entries out of their own activity log.** Fine for a sandbox of one, and not a design for an
+  audit trail anyone relies on.
 
 ---
 

@@ -256,7 +256,7 @@ function SuiteChip({ suite, version, sha }: { suite: Suite; version: string; sha
   )
 }
 
-function ResultBar({ run }: { run: Run }) {
+export function ResultBar({ run }: { run: Run }) {
   if (isPending(run.status)) {
     // No counts exist yet, so no counts are drawn: the API reports nothing
     // about progress until the callback, and a filling bar would be invented.
@@ -293,6 +293,14 @@ function ResultBar({ run }: { run: Run }) {
         <span style={{ color: c.t5, fontSize: 13 }}>/ {run.total}</span>
         {failed > 0 && (
           <span style={{ color: c.danger, fontSize: 12, fontWeight: 600 }}>· {failed} failed</span>
+        )}
+        {run.flaky > 0 && (
+          <span
+            style={{ color: c.warn, fontSize: 12, fontWeight: 600 }}
+            title="Failed first, then passed on a retry. Counted as passed."
+          >
+            · {run.flaky} flaky
+          </span>
         )}
       </div>
       <div style={s.bar}>

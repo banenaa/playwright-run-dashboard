@@ -99,6 +99,8 @@ export interface Run {
    * report link opens a shared sample rather than this run's report.
    */
   simulated: boolean
+  /** Tests that passed only on a retry. They are counted in `passed`. */
+  flaky: number
 }
 
 /**
@@ -140,6 +142,8 @@ export interface RunDetails {
   failures: RunFailure[]
   /** Failures the workflow left out because there were more than it sends. */
   omitted: number
+  /** Tests that failed and then passed on a retry. Absent when there were none. */
+  flaky?: RunFailure[]
 }
 
 export interface RolePolicy {

@@ -201,8 +201,16 @@ runRoutes.post('/', async (c) => {
           gate,
         },
         // 503, not 403: the request is allowed and the caller should retry
-        // later, which is exactly what this status means.
+        // later, which is exactly what this status means. When the window says
+        // when, so does the header, for a script that reads no prose.
         503,
+        gate.opensAt === null
+          ? {}
+          : {
+              'Retry-After': String(
+                Math.max(1, Math.ceil((Date.parse(gate.opensAt) - Date.now()) / 1000)),
+              ),
+            },
       )
     }
   }
