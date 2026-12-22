@@ -3,7 +3,7 @@
   "version": "1.3.0",
   "private": true,
   "type": "module",
-  "description": "Cloudflare Worker: accepts run requests, dispatches them, receives results, serves reports.",
+  "description": "Cloudflare Worker: accepts run requests and simulates them, records the suites' own results, serves reports.",
   "scripts": {
     "dev": "wrangler dev --port 8787",
     "db:migrate": "wrangler d1 migrations apply run-dashboard --local",

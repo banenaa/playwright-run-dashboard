@@ -107,9 +107,8 @@ an input that only accepted package names.
 ## Adding a suite
 
 `suite` is a closed union of two, and a third is a real change rather than a
-new row: a migration widening the CHECK constraint, its own webhook secret, an
-entry in the dashboard's service lists, and the contract test's accepted
-values. See
+new row: a migration widening the CHECK constraint, its own webhook secret, and
+an entry in the dashboard's service lists. See
 [decision 24](docs/decisions.md#24-a-second-suite-and-why-it-is-a-column-rather-than-a-naming-convention).
 
 ## Commands

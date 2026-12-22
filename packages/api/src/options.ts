@@ -10,12 +10,11 @@ import type { Suite } from './types'
  *
  * These are copies of what each suite's `on-demand.yml` accepts, kept here
  * rather than fetched from the suites: they change when a suite gains a service,
- * which is rare and always comes with a deploy. They used to be written out
- * twice more — once in the UI's form and once in the contract test — and the
- * form is now served these through `GET /options`, so the one copy a person can
- * edit is this. `integration-contract.test.ts` still holds a hand-copied
- * snapshot, because a test that imports what it checks agrees by construction;
- * `check:claims` compares that snapshot with this file.
+ * which is rare and always comes with a deploy. The form is served them through
+ * `GET /runs/options`, and `POST /runs` refuses a name that is not here.
+ *
+ * Nothing compares them with the suites. Since nothing is dispatched (decision
+ * 52), a stale name costs a demo form that offers something out of date.
  *
  * `all` comes first and is not padding: it is how "no narrowing on this side"
  * is said, and what the form opens a slice on.

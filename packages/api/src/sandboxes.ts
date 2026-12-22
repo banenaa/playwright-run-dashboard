@@ -14,9 +14,9 @@ import { secondsUntilRoom } from './retry'
  * sees the result is the one who did it.
  *
  * What it does not isolate is volume. Sandboxes are made from a public button,
- * so the limits below are shared across every visitor, for the reason decision
- * 22 gives: a visitor carries no identity to count against, and an address is
- * spoofable and shared by every NAT.
+ * so the limits below are shared across every visitor: one who has not signed in
+ * carries no identity to count against, and an address is shared by a NAT and
+ * cheap to change.
  */
 
 const HOUR_MS = 60 * 60 * 1000
@@ -43,7 +43,7 @@ export const SEED_MEMBERS = [
   { email: `dev.one@${DEMO_DOMAIN}`, role: 'dev' },
 ] as const
 export const VISITOR_EMAIL = SEED_MEMBERS[0].email
-export const OUTSIDER_EMAIL = 'someone@gmail.com'
+export const OUTSIDER_EMAIL = 'someone@example.com'
 
 export interface SandboxRow {
   id: string

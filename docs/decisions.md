@@ -7,6 +7,12 @@ Each entry carries a **trade-off** section. A decision without a stated cost is
 usually a decision that has not been examined, and it is the section an
 interviewer should press on hardest.
 
+Entries are kept as they were written. Where a later one replaced part of an
+earlier one, a quote under the earlier heading says what no longer holds and
+where to read on. Most of those point at [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor),
+which turned the dashboard from a tool that dispatched real workflows into a
+demo.
+
 **Contents**
 
 1. [Self-service running is an authorisation problem, not a UI one](#1-self-service-running-is-an-authorisation-problem-not-a-ui-one)
@@ -87,7 +93,8 @@ shipped sooner. The cost is paid once, and the alternative — adding roles afte
 the read path already returns every row — is the migration nobody wants to do.
 [Decision 12](#12-a-fourth-role-that-can-never-dispatch-for-real) is that cost
 paid a second time, on purpose, for a role the original three were never meant
-to cover.
+to cover. (That role was removed again in [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor): the
+sandbox does its work.)
 
 ---
 
@@ -100,7 +107,13 @@ to cover.
 3. Which runs may it then _see_?
 
 **Decision.** `src/policy.ts` holds all three, and the handlers consult it.
-Nothing in a route decides policy for itself.
+Which refs and how many workers are read from it by the routes.
+
+_Corrected on 22 December 2026._ This said that nothing in a route decides policy
+for itself. What only an admin may do is decided in the routes, by
+`requireRole('admin')` on deleting a run, the keys and the gate; the table's
+`canDelete` tells the page whether to draw a Delete button, and changing it alone
+would draw one that answers 403.
 
 The failure mode this avoids is specific: `if (role === 'dev')` scattered
 through four handlers, three of which drift. The read path forgets what the
@@ -109,7 +122,8 @@ start. Question 3 is the one most often missed — a dashboard that hides the
 button but returns every row has not restricted anything.
 
 The same table also feeds `GET /demo/roles`, so the UI's explanation of what
-each role may do cannot drift from what the API enforces.
+each role may do cannot drift from the refs and workers the API enforces. The
+sentence on what a role _sees_ is written by hand beside it, and can.
 
 **Trade-off.** A table of constants does not express rules like "QA may use
 release branches, but only during a freeze". The moment a rule needs context
@@ -184,9 +198,10 @@ expiry. `GET /reports/:runId/*` refuses a token minted for a different run.
 
 The token is accepted from the **query string** as well as a header, which is
 normally a smell — URLs end up in logs and referrers. It is accepted here
-because the report's own asset requests cannot carry a header: a browser
-fetching `report.css` sends no `Authorization`. What makes that acceptable is
-the scoping — a leaked link opens one run's report for one hour, not the bucket.
+because a person opening a link cannot send a header. (The page's own assets
+carry neither a header nor the token, which is what
+[decision 14](#14-one-real-allure-report-shared-by-every-simulated-run) had to solve.)
+What makes that acceptable is the scoping — a leaked link opens one run's report for one hour, not the bucket.
 
 **Trade-off.** Query-string tokens leak more readily than headers, and an hour
 is long enough for a link pasted into a chat to be used by someone who should
@@ -200,6 +215,11 @@ accepted, because a real report's own assets cannot carry the token.
 ---
 
 ## 6. Simulation is the default, and one flag governs it
+
+> **Superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> There is no flag any more: every run started here is simulated. `SIMULATE_DISPATCH`,
+> `/auth/dev-credentials` and `/demo/preview-role` are gone. A simulated run has not
+> written a report of its own since [decision 14](#14-one-real-allure-report-shared-by-every-simulated-run); all of them open one shared sample.
 
 **Context.** Without a GitHub token and a repository to spam, none of this runs.
 Most readers have neither.
@@ -230,6 +250,13 @@ statement is that it buys reach at the cost of a second code path.
 
 ## 7. No JWT, no session store, no auth library
 
+> **Partly superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> Still true: signed, no JWT, the signature checked before the expiry. Changed: a
+> token is now `<exp>.<sandbox>.<email>.<hmac>` and names no role, and the sandbox
+> and the member list are read from D1 on every request. So removing a member takes
+> effect on their next request, which this entry calls impossible, and a session
+> lasts as long as its sandbox, up to a day, not eight hours.
+
 **Context.** Sessions need to survive across requests without a database
 lookup.
 
@@ -240,7 +267,7 @@ a session may also carry a name, as a fourth part under the same signature.)
 
 There is one issuer and one consumer, the payload is two fields, and a JWT
 library would be more surface than the twenty lines it replaces. `alg: none` and
-the confused-deputy problems that come with JWT simply do not exist here because
+the algorithm confusion that comes with JWT simply do not exist here because
 there is no algorithm negotiation to confuse.
 
 Order matters: the signature is verified **before** the expiry is read. An
@@ -268,7 +295,7 @@ handler rather than importing a route function, so the middleware chain —
 session lookup, then the role gate — is actually exercised.
 
 Half of what is worth testing here exists only at the binding: that visibility
-is enforced in SQL, that deleting a run clears its objects out of R2, that the
+is enforced in SQL, that retention removes a report's object and keeps its run, that the
 simulator's `WHERE status IN (...)` guard really refuses to overwrite a finished
 run. None of that is observable through a fake `prepare()`.
 
@@ -281,7 +308,8 @@ count. That is the same discipline the suite this dashboard triggers runs under,
 for the same reason: it is how a test has to behave against a shared real
 environment.
 
-**Trade-off.** The suite takes ~40 seconds rather than ~2, mostly because the
+**Trade-off.** The suite takes over a minute on GitHub's runners (75 to 78
+seconds on 22 December 2026) rather than ~2 seconds, mostly because the
 simulator sleeps on purpose. Booting workerd per file is real overhead, and the
 pool's API has already moved under this repo once.
 
@@ -409,6 +437,11 @@ setting a single window is asking for one.
 
 ## 12. A fourth role that can never dispatch for real
 
+> **Superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> The `demo` role, `github.ts` and `simulates()` are gone: nothing is dispatched for
+> any role, and what keeps one visitor from another is a sandbox. The test this entry
+> names, `demo-role-safety.test.ts`, went with them.
+
 **Context.** This dashboard is a portfolio piece — the deployment at
 `runs.testbydesign.dev` is meant to be tried by a stranger, not just read about.
 The three existing roles do not fit that: `dev`/`qa`/`admin` either dispatch a
@@ -434,7 +467,7 @@ using the `demo` password gets a working dashboard with runs that behave like
 real ones — and say they are not, below; a
 stolen or guessed `demo` password cannot trigger CI on the underlying
 repository, because the code path that would do that is never reached for
-that role. [`demo-role-safety.test.ts`](../packages/api/test/demo-role-safety.test.ts)
+that role. `demo-role-safety.test.ts`
 proves the second half by mocking `fetch` and asserting it is never called —
 and by mutation-testing the guard itself: deleting the `role === 'demo' ||`
 clause makes that suite fail, and the mutant's `dev`-shaped request reaches
@@ -512,6 +545,11 @@ includes strangers who can only be given a password, never a role assignment.
 
 ## 13. A second, narrower cookie for looking at another role's view
 
+> **Superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> The preview cookie, its route and `resolveViewRole` are gone. A visitor who wants to
+> see another role's view signs in as that account in their own sandbox. The test this
+> entry names, `preview-role-safety.test.ts`, went with them.
+
 **Context.** `demo` originally could switch to any role via `/demo/switch-role`
 — but that endpoint minted a real session token (`createToken(secret, role)`)
 for whatever role was requested, gated only by `SIMULATE_DISPATCH`. On a real
@@ -547,7 +585,7 @@ run routes — needing to correctly pick the authorising field over the viewing
 one, everywhere. A second cookie that only one narrow, read-only function ever
 looks at is a smaller, more legible surface: one thing to get right, not many.
 
-[`preview-role-safety.test.ts`](../packages/api/test/preview-role-safety.test.ts)
+`preview-role-safety.test.ts`
 proves the boundary holds: a `demo` session previewing `admin` still gets 403
 from `POST /runs` against a ref only admin may use, still gets 403 from
 `DELETE /runs/:id`, and still only ever simulates a dispatch — identical to
@@ -565,6 +603,13 @@ rather than simply not being wired to a new concept at all.
 ---
 
 ## 14. One real Allure report, shared by every simulated run
+
+> **Amended by [decision 40](#40-a-report-is-someone-elses-program-on-this-origin-so-it-is-fenced)
+> and [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> One shared report for simulated runs, and one file per real run, still hold. Since 40
+> the asset cookie is not enough for a report of many files: the report's policy refuses
+> `'self'`, so that would have to be widened too. Since 52 the integration has two
+> meeting points, the upload and the callback, not three.
 
 **Context.** Simulated runs used to write a small stand-in HTML page — a badge,
 four numbers, and a note admitting it was a placeholder. It proved the link
@@ -609,8 +654,8 @@ file is not.** One upload, one object, one authorisation.
 
 **A real run uploads its own, and does it from CI.** The workflow builds the
 report on the runner and PUTs that one file into the reports bucket at
-`runs/{run_id}/index.html`, with a Cloudflare token scoped to object-write on
-that one bucket. The alternative — POSTing the bytes to an endpoint here —
+`runs/{run_id}/index.html`, with a Cloudflare token that can read and
+write objects in that one bucket. The alternative — POSTing the bytes to an endpoint here —
 means a body-size limit, a parser, and a signing scheme over a payload too
 large to buffer before verifying, all so several megabytes can travel through
 a Worker to reach a bucket the CI job can already write to. Decision 4 sized
@@ -629,13 +674,18 @@ be careful not to overstate, and one shared prefix means one report for every
 simulated visitor rather than per-run history. Uploading the shared one is a
 manual step (`scripts/upload-demo-report.mjs`) that no test can prove was run —
 the suite can only check that the code points where the upload is _supposed_ to
-land. The alternative, a per-run copy, buys accuracy nobody is asking for at a
-cost the platform will not accept.
+land. The alternative, a per-run copy, would store several megabytes of identical
+bytes on every click and would be no more accurate, because they are the same
+bytes. (This said until 22 December 2026 that the platform would not accept the
+cost. As 444 files a copy was 888 of the 1000 requests it allows; as one file it is
+two.)
 
 The real path costs a credential in the other repository, which is the honest
 price of not building an upload endpoint: CI can now write to this bucket, and
-what leaks if that token leaks is the ability to write reports. Scoping it to
-one bucket is what keeps that bounded. It also means the integration has three
+what leaks if that token leaks is the whole bucket, for both suites: Cloudflare has
+no write-only permission, so the token can read, list and replace every report,
+and a report is a page served from this dashboard's origin. Scoping it to one
+bucket is what keeps that bounded. It also means the integration has three
 meeting points to keep in step rather than two, none of them checked at compile
 time — the same class of drift that had already broken the dispatch contract
 once.
@@ -643,6 +693,13 @@ once.
 ---
 
 ## 15. Machine keys the dashboard issues, not GitHub tokens it hands out
+
+> **Amended by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> Keys are as described here. The rest of the picture is not: the server holds no
+> `GITHUB_TOKEN`, nobody signs in with a password, a session lasts up to a day, and a key
+> belongs to a sandbox and ends with it. The gate is now closed per sandbox. A `qa` or
+> `dev` member may also mint a narrow key for themselves; see the note at
+> [decision 25](#25-a-key-may-not-issue-a-key).
 
 **Status: built.** `apiKeys.ts`, `routes/keys.ts`, migrations 0005 and 0006.
 The design below is what was built, with one correction recorded at the end.
@@ -698,7 +755,8 @@ Four properties are doing the work:
   intersects with the role's; the effective answer is the stricter of the two.
   A key that could grant more than the role it names would be a second
   permission system, and the first one would stop being the truth.
-- **`triggered_by` records the key, not just the role.** "Who ran this?" has to
+- **The run records the key as well as the role**, in `api_key_id` beside
+  `triggered_by`. "Who ran this?" has to
   survive being answered by a machine, and a run history where every automated
   row says `dev` is a history that cannot answer it.
 - **Revocation is a column, not a delete.** A revoked key's runs stay
@@ -768,6 +826,12 @@ problem that does not exist.
 
 ## 16. What can be switched off, and what the two repos agree on
 
+> **Never built, and no longer needed since [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> The sync was to keep this repository's lists equal to what GitHub would accept on a
+> dispatch. Nothing is dispatched, so a stale list only makes the demo's form offer
+> something out of date. The two checks this entry relied on, in `check:claims` and the
+> contract test, were retired with the dispatch.
+
 **Status: designed, not built.** The toggle model and the sync are written
 down, not implemented.
 
@@ -789,10 +853,11 @@ repository. Adding a service meant remembering all four. The first is gone: the
 lists are in the API's `options.ts` and the form is served them by
 `GET /runs/options` ([decision 32](#32-the-api-says-what-can-be-asked-for-and-which-branches-exist)).
 
-Two of those pairs are checked: `check:claims` compares the offered lists with
-`DASHBOARD_OFFERS`, and the contract test compares `DASHBOARD_OFFERS` with
-`WORKFLOW_ACCEPTS`. **Nothing catches `WORKFLOW_ACCEPTS` drifting from the
-workflow it claims to copy** — the one comparison that crosses a repository
+Two of those pairs were checked, until decision 52 retired both checks:
+`check:claims` compared the offered lists with
+`DASHBOARD_OFFERS`, and the contract test compared `DASHBOARD_OFFERS` with
+`WORKFLOW_ACCEPTS`. **Nothing caught `WORKFLOW_ACCEPTS` drifting from the
+workflow it claimed to copy** — the one comparison that crosses a repository
 boundary is the one no test here can make.
 
 Both are the same failure: **a fact about the suite is stored in the dashboard**,
@@ -883,6 +948,12 @@ infrastructure protecting against a change that is rare.
 ---
 
 ## 17. Green and red never carry a result on their own
+
+> **Amended by [decision 46](#46-status-colours-measured-as-marks-and-for-colour-blindness).**
+> The two colours measured here were replaced by a pair that clears 3:1 on every
+> background and is ΔE 11.6 apart under deuteranopia, and `palette.test.ts` now holds
+> both figures. The rule, that colour is never the only carrier, is unchanged. A fifth
+> status colour would still be caught by nobody.
 
 **Context.** This dashboard's entire subject is whether a run passed. Pass is
 green, fail is red, and that pairing is so conventional it stops looking like a
@@ -998,6 +1069,11 @@ now pinned by a test.
 
 ## 19. Admin controls belong in one place, and the ones with no UI were the point
 
+> **Partly superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> The controls are no longer a collapsed panel in the dashboard. They are a page of
+> their own, `/admin`, with five tabs (gate, members, keys, activity, lockdown), behind
+> the sandbox's admin key. One place for them, and the one-time secret, still hold.
+
 `GateControl` opens with a note that `PUT /gate` shipped and nothing in the UI
 could reach it. The same sentence was true of `POST /keys`, `GET /keys` and
 `DELETE /keys/:id` — the entire machine-key feature of decision 15, reachable
@@ -1051,6 +1127,11 @@ and is unreachable from the client is invisible until something calls it.
 ---
 
 ## 20. Bars, not a line — runs are discrete events
+
+> **Amended by [decision 53](#53-each-run-says-whether-it-is-real-and-one-card-states-the-figures).**
+> Bars, and the reasons for them, still hold, and the header still gives the change in
+> points. The newest run's percentage and the count of failed runs are gone from the card;
+> the summary beside the list is the only place those are given.
 
 The pass-rate panel drew a polyline with a filled area under it. That shape
 makes a claim about the data that is not true: a line says the quantity was
@@ -1120,18 +1201,19 @@ stays on the page, costs a screen of height, and cannot be read. The page passed
 every check that looks for horizontal overflow, because there was none: the
 drawing had been shrunk into uselessness instead.
 
-Below 760px each figure now scrolls sideways inside its own container, with the
+At 900px and below, each figure now scrolls sideways inside its own container, with the
 SVG held at a minimum width. Labels render at 7.8–10.8px, the reader pans, and
 the page itself still never scrolls horizontally. A hint under the figure says
-so, shown only where the scroll exists.
+so, shown only where the scroll exists. The rule lives in the
+[companion site's](https://testbydesign.dev) stylesheet; nothing here implements it.
 
 ### Trade-offs
 
 - **Panning is worse than seeing it all at once.** It is better than a diagram
   that is present and illegible, which is what was shipped.
-- **The breakpoint is a guess.** 760px is where the page's other rules already
-  switch, not a measurement of these particular drawings. A tablet at 768px sits
-  just above it and scales to 8.6px, which is legible but not comfortable.
+- **The breakpoint was a guess, and wrong.** It was first 760px, where the page's
+  other rules switch, which left a tablet at 768px just above it with labels at
+  8.6px. It is 900px now, and 760px is the width a drawing is held at.
 - **A diagram redrawn for narrow screens would beat both.** That means a second
   layout per figure to keep in sync, and these diagrams already carry the
   page's most-checked claims.
@@ -1139,6 +1221,13 @@ so, shown only where the scroll exists.
 ---
 
 ## 22. A limit on demo runs, and why it is not a security control
+
+> **Superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> There is no `demo` role and no published password. The limit is still thirty runs an
+> hour, but for each sandbox, so one visitor can no longer lock the button for another;
+> what every visitor shares now is the number of sandboxes. That the limit is
+> housekeeping and not security, and that it is checked after the branch and the gate,
+> still hold. `sandboxes.test.ts` holds the separation the two tests named here held.
 
 `demo`'s password is public, and a one-click button on the sign-in screen signs
 in with it. That is deliberate, and the containment around it is real: a demo
@@ -1197,6 +1286,11 @@ visibility clause turns it red.
 
 ## 23. A name on a run, and why it is a claim rather than an identity
 
+> **Superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> Nobody types a name, and no password is shared. `started_by` is now the email of the
+> sandbox account that started the run, taken from the signed session. Those accounts
+> are made up, so it still identifies nobody.
+
 Migration 0006 stated the assumption this dashboard was built on: "there is one
 human behind each password." That does not hold: a role password is
 shared, so a history where every row says `qa` answers "who ran this?" no
@@ -1247,6 +1341,14 @@ password would otherwise let anyone rewrite the history to name someone else.
 ---
 
 ## 24. A second suite, and why it is a column rather than a naming convention
+
+> **Amended by [decision 30](#30-a-service-and-a-tag-combine-because-the-suites-now-take-both),
+> [decision 50](#50-each-suite-signs-with-a-secret-of-its-own)
+> and [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> `suite` as a column still holds. Everything about dispatching does not: the
+> `GITHUB_*` variables, `resolveTarget` and the contract test's copy of the workflow
+> inputs are gone. A third suite would need a webhook secret of its own and the
+> migration, not a variable pair.
 
 This dashboard was built to trigger one repository. A second suite makes
 "which one?" a real question: a UI journey run and an API contract run are
@@ -1326,6 +1428,13 @@ see alone.
 ---
 
 ## 25. A key may not issue a key
+
+> **Amended by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> A key still may not mint, list or revoke a key. But a signed-in `qa` or `dev` may now
+> mint one with their own role (`POST /demo/keys`), which is what the argument quoted
+> below refuses. It is acceptable here because such a key may use `main` only, two
+> workers and ten runs an hour, starts nothing but simulations, and ends with its
+> sandbox. On a deployment that ran anything real, the argument stands.
 
 Decision 15 gave the dashboard its own machine credentials so a pipeline would
 not need a GitHub PAT. Non-negotiable 4 records what that cost: a key carries a
@@ -1470,7 +1579,7 @@ the ninety-nine was, until now, handed a sentence.
 
 **Decision.** Recover what the commit history actually holds, write it down, and
 state the shortfall in the same breath. `docs/mutations.md` lists them one per
-row — forty-five when it was written, 217 now — with the commit that
+row — forty-five when it was written, 328 now — with the commit that
 ran each, what was changed, and the message it produced. Two further commits
 counted four more without describing them, which is noted rather than guessed
 at. The remaining fifty were run during development and never written down.
@@ -1505,6 +1614,14 @@ match would force the gap closed by invention.
 ---
 
 ## 28. Sign-in counts wrong passwords, and counts them before checking
+
+> **Amended by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> There are no passwords. The same rule now guards the sandbox's admin key: ten wrong
+> tries in fifteen minutes, charged before the key is compared and refunded by one. It
+> is counted per account in a sandbox, not per address, because an account is now
+> something to count. The argument below against any other key was about a deployment
+> with no accounts. Counters whose window has passed are swept every ten minutes, so the
+> last trade-off no longer holds.
 
 **Context.** `POST /auth/login` answered every password it was sent, as fast as
 the Worker could compare them. Three of the four passwords guard something real
@@ -1664,6 +1781,11 @@ After sign-in, "View as" shows the real one.
 
 ## 30. A service and a tag combine, because the suites now take both
 
+> **Partly superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> A service and a tag still combine, in the form, in the API and in the suites' own
+> workflows. Nothing is sent to those workflows from here any more, so what is said
+> below about the request body and the order of deployment is history.
+
 **Context.** [Decision 26](#26-the-run-form-has-one-axis-because-the-suites-do)
 made the form honest about a limit: the suites' workflows took one input,
 `scope`, so "the smoke tests of `items`" could not be asked for, and the form
@@ -1718,6 +1840,12 @@ pair, unlocks the Tag field, and sends the pair on.
 
 ## 31. A run that never reports is ended, not left running
 
+> **Narrowed by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> The sweep still runs, but it only ever ends a simulated run. A suite's own run is
+> recorded when its callback arrives, already finished, so one that never reports leaves
+> no row to end. Nothing here notices when a suite stops reporting; the only sign is the
+> date of its newest run.
+
 **Context.** A run reaches a final state because something says so: the
 workflow's signed callback for a real one, the simulator for a simulated one.
 Either can fail to arrive — a runner lost mid-job, a workflow cancelled from the
@@ -1761,6 +1889,12 @@ slow run dead.
 ---
 
 ## 32. The API says what can be asked for, and which branches exist
+
+> **Partly superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> `GET /runs/options` still answers what the caller may ask for. The branches in it are a
+> fixed list made up for the demo (`DEMO_BRANCHES`), not read from GitHub, and
+> `refsFrom` is gone. `POST /runs` does now check: a service or a tag that the suite
+> does not offer is a 422, which the last trade-off says it is not.
 
 **Context.** Two things the run form offered were guesses. The services and
 tags were written out in the form, in the contract test and in the API, three
@@ -1818,6 +1952,11 @@ disagree about what is accepted.
 ---
 
 ## 33. A run says when it was and what it ran, and a preview keeps names back
+
+> **Partly superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> The dates, the links and the version beside the branch still hold. The commit is no
+> longer looked up when a run starts; a suite's callback brings it with the result. And
+> there is no preview, so nothing to keep a name back from.
 
 **Context.** A row said "27d ago" and `main`. Neither helps place a run: past a
 day nobody can find a run by counting days back, and `main` names a branch whose
@@ -1931,6 +2070,12 @@ and that there is no list to show.
 
 ## 35. The history is narrowed by the server, and by what the caller could have run
 
+> **Narrowed by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> "Started by" takes the three roles and selects sandbox runs. It cannot select the
+> suites' own: `triggeredBy=ci` is a 422, and the real or simulated filter is the one
+> that finds them. What a role may see is now decided by sandbox first, so the examples
+> with `demo` below are history.
+
 **Context.** The history could be narrowed by status, and only over the rows the
 page had loaded: "Failed" on a list of twenty-five, under a footer reading
 "Showing 25 of 91", answered a question about twenty-five rows. The suites and
@@ -1986,6 +2131,13 @@ survives a reload.
 ---
 
 ## 36. A visitor can mint a key that can only pretend
+
+> **Partly superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> A visitor can still mint a key for a terminal, and it still can only pretend. It now
+> carries the member's own role, `qa` or `dev`, lasts as long as the sandbox, and is
+> listed on the admin page beside the others. The limits are ten runs an hour for a key,
+> five keys for a sandbox, and forty keys an hour across every visitor. An admin issues
+> theirs from the admin page.
 
 **Context.** The public demo shows the dashboard as a page, and the half of the
 product that is not a page — `POST /runs` from a script, with a key — was out of
@@ -2044,6 +2196,11 @@ The key is **the demo role's own**:
 ---
 
 ## 37. QA's release branches are `release/<version>`, one per version
+
+> **Partly superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> The naming, and what `release/*` covers, still hold. **A branch cut as described below
+> no longer appears in the form**: the form offers a fixed list made up for the demo
+> (`DEMO_BRANCHES` in `options.ts`), and nothing reads a repository's branches.
 
 **Context.** `ref` is a branch of the _test suite_, not of the product (see
 `policy.ts`). QA could run `main` and `develop`, and the policy listed a third
@@ -2161,6 +2318,10 @@ was all.
 ---
 
 ## 39. A limit says when it lifts, and using a key writes at most once an hour
+
+> **Amended by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> The thirty runs an hour are each sandbox's own, not shared by the demo. Making a
+> sandbox has limits of its own, and those send `Retry-After` in the same way.
 
 **Context.** Asked "what happens to someone hammering the API with a key", the
 honest answer had two holes. A refusal said only "within the hour", which a
@@ -2321,6 +2482,10 @@ otherwise. `wrangler dev` and the Vite proxy are plain HTTP, and keep working.
 
 ## 42. A simulated run can be asked to fail
 
+> **Narrowed by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> Every run started here is simulated, so `outcome` always applies and the refusal for a
+> real run is gone. The form's two entries are worded as [decision 45](#45-what-a-review-of-the-live-site-found) left them.
+
 **Context.** The simulator ends about one run in five as `failed`, on purpose,
 so the red path is reachable without editing code. For a visitor that is the
 wrong shape of chance: someone who came to see the failures panel — the part of
@@ -2375,6 +2540,11 @@ request it sends is the one a real run takes.
 
 ## 43. A report is kept by count and by age, and the run outlives it
 
+> **One figure below is out of date.**
+> Since [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor) each suite reports a run of its own every day. At two a
+> day, 500 is reached in about eight months, not years. A report still has to be 180
+> days old as well before it goes.
+
 **Context.** A run's row says that it happened: how many tests, which passed, who
 started it, when. Its report is the detail behind that — every request and
 response, 3.6 to 9.3 MB measured, the large end for a run of both styles — and the
@@ -2424,6 +2594,11 @@ because storage is tight.
   small kind; the arithmetic above uses the large end.
 
 ## 44. A result that counted no tests is an error
+
+> **Amended by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> The rule still guards the callback. The example is history: a run started from the form
+> is simulated, and the simulation reports tests for a pair that no real test carries.
+> A real run now always covers a whole suite.
 
 **Context.** The form lets someone pick a scope and a tag that match nothing: Items
 with `@flow`, Core with `@smoke`, fourteen of the pairs in the API suite. The workflow
@@ -2646,6 +2821,13 @@ policy refuses; the same appeared on the hub and the page is fine without axe. `
 
 ## 49. Four lows from a security review, and the one left as it was
 
+> **Partly superseded by [decision 52](#52-a-demo-throughout-a-sandbox-for-each-visitor).**
+> The address bucket, the preview route and the `demo` role are gone, and with them the
+> first three fixes. `updatedBy` is shown to everyone in a sandbox, because it names one
+> of the sandbox's own accounts. The default for `workers` and the reasoning about the
+> webhook still hold, except that a re-run no longer reuses its run id: the suites put
+> the attempt in it.
+
 **Context.** A review of the Worker on 14 October, by reading the code and probing the deployed site without writing
 to it, found nothing high. It found five things worth a decision:
 
@@ -2768,7 +2950,7 @@ between them.
 ## 52. A demo throughout: a sandbox for each visitor
 
 **Context.** The dashboard was a real tool with a demo bolted on. Three roles signed in with passwords and dispatched
-real workflows; `demo` shared one run history with every visitor, could look at what the other roles saw (decision 22) and change nothing. So the parts with the most reasoning behind them — the gate, the keys, deleting — were shown
+real workflows; `demo` shared one run history with every visitor, could look at what the other roles saw (decision 13) and change nothing. So the parts with the most reasoning behind them — the gate, the keys, deleting — were shown
 to a visitor read-only or not at all, and the deployment held a GitHub token and three passwords that were the only
 things in it worth stealing. The owner asked for the opposite: everything a visitor can see should work, and nothing
 should be real except the evidence that it connects to real suites.
@@ -2815,13 +2997,17 @@ Twenty-six mutations (rows 298 to 323), each failing its own test.
 - **A sandbox lasts a day and then is gone.** A visitor who comes back the next day finds an empty one. Longer would
   keep rows nobody returns to; shorter would lose a session mid-look.
 - **The limits are shared, not per visitor.** Sixty sandboxes an hour and five hundred alive, across everyone. A
-  script can use them up and turn the next visitor away for up to an hour. Per-address limits would be the usual
-  answer and are spoofable and shared behind a NAT (decision 22); Cloudflare's own rate limiting in front is the
+  script can use them up and turn the next visitor away: for up to an hour by the first limit, and by the second for
+  much longer, since sixty an hour reaches five hundred in about eight hours and none of them expires before the
+  twenty-fourth. Per-address limits would be the usual
+  answer, but an address is shared behind a NAT and cheap to change; Cloudflare's own rate limiting in front is the
   place for that, and it is configuration, not code.
-- **Every request reads the member list.** One more D1 read on every call, so that a removal takes effect at once
+- **Every request reads the member list.** Two D1 reads on every call, the sandbox and the member, so that a removal takes effect at once
   rather than when a day-long session runs out.
-- **The decisions this one retires stay in this file.** 6, 12 and 22 describe a deployment that dispatched for real and
-  a role that no longer exists. They are left as they were written, because a record of why the dashboard was once
+- **A wrong real run can be removed only by hand.** No visitor can delete one, and retention takes its report and
+  keeps the row, so a bad row is a statement typed into D1.
+- **The decisions this one retires stay in this file.** They describe a deployment that dispatched for real and roles
+  that no longer exist. Each has a note under its heading saying what changed, and is otherwise left as it was written, because a record of why the dashboard was once
   shaped that way is worth more than a tidy file.
 
 ---
