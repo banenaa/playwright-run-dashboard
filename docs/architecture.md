@@ -31,7 +31,7 @@ sequenceDiagram
     W-->>UI: 201 { runId, simulated: true }
     W->>DB: (after the response) queued → running → a result
 
-    Note over UI,W: UI polls only while a run is pending
+    Note over UI,W: UI polls every 2 s while a run is in flight, 15 s otherwise
 
     GH->>GH: run the suite on its own schedule
     GH->>R2: upload the HTML report
@@ -73,9 +73,17 @@ Nothing is dispatched now.
   "suiteVersion": "1.0.0",
   "suiteSha": "…",
   "reportPath": "runs/…/index.html",
-  "workflowUrl": "https://github.com/…/actions/runs/…"
+  "workflowUrl": "https://github.com/…/actions/runs/…",
+  "suite": "api",
+  "service": "all",
+  "tags": "all",
+  "ref": "main"
 }
 ```
+
+A failed run also carries `failures`, a bounded list of what failed, and
+`failuresOmitted`, how many did not fit. The last four are what lets the
+dashboard record a run it has never seen; without them it answers `404`.
 
 `durationMs` is how long the **suite** took, which is not how long the workflow
 took — checkout, install and the browser download are not the suite. The two
@@ -84,7 +92,7 @@ packages, because they run one after the other (they both bind port 4010 for
 their own mock); the UI suite takes the longest, because its packages run at
 once and adding them would report roughly twice the elapsed time.
 
-Every field but `runId` and `status` is optional, and the three that name a
+Every other field but `runId` and `status` is optional, and the three that name a
 result — `reportPath`, `suiteVersion`, `suiteSha` — are `COALESCE`d rather than
 overwritten, so a callback that omits one does not erase what an earlier one
 recorded.
@@ -194,9 +202,12 @@ each re-derive it by parsing, and each could parse it differently. See
 
 ## Polling
 
-The UI polls `GET /runs` only while at least one run is pending, and stops when
-none are. A dashboard left open on a Friday afternoon should not still be
-hitting the API on Monday.
+The UI polls `GET /runs` every two seconds while a run is in flight and every
+fifteen otherwise, so a real run reported by CI appears in a page that is just
+open. A hidden tab asks nothing, and a server that is failing is asked less and
+less often, down to once a minute. A dashboard left behind another tab on a
+Friday afternoon is not still hitting the API on Monday
+([decision 38](decisions.md#38-a-run-says-when-a-key-started-it-and-the-list-notices-runs-it-did-not-start)).
 
 The alternative — a WebSocket or SSE — is the right answer at a size this is not.
 Runs finish in minutes, and only a handful of people would watch at once.

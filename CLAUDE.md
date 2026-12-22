@@ -77,7 +77,9 @@ examined hard enough. Do not add one without its cost.
 **Migrations run before the Worker.** Deploying the Worker first gives a **500
 on every callback** — the new code selects a column the database does not have,
 and the only visible symptom is runs that never leave `running`. That happened
-when 0004 was added. The order is: migrations → Worker → UI.
+when 0004 was added. The order is: migrations → Worker → UI. A migration that
+_removes_ a column is the exception: first deploy a Worker that no longer uses
+it, then drop it.
 
 **`wrangler deploy` without `--var` silently reverted to simulating.** It
 did, while there was a flag for it. There is no flag now: nothing is

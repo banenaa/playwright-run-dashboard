@@ -93,7 +93,7 @@ expect(ids).not.toContain(hidden)
 ```
 
 Never assert on a global count, and never assume the table starts empty. That
-is the same discipline the suite this dashboard triggers runs under, for the
+is the same discipline the two suites reporting here run under, for the
 same reason: it is how a test has to behave against a shared real environment.
 
 ## Every test must be proven able to fail
@@ -106,7 +106,7 @@ confirm the failure names that behaviour, then restore.
 cd packages/api
 cp src/policy.ts /tmp/policy.bak
 
-# Widen dev to every branch — visibility and ref-policy tests should fail.
+# Widen dev to every branch — the ref-policy tests should fail.
 sed -i '' "s/dev: { allowedRefs: \['main'\]/dev: { allowedRefs: ['*']/" src/policy.ts
 pnpm exec vitest run
 
@@ -211,15 +211,15 @@ catches an unresolvable import or a bad asset reference that `tsc` does not, and
 this repo is meant to be cloned and run, so a broken build is a broken front
 door.
 
-There is deliberately no scheduled workflow. This repo is the thing that
-_triggers_ runs, not the thing that gets run on a timer; the suites it
-dispatches have their own schedules.
+There is deliberately no scheduled workflow. Nothing here depends on a system
+that changes by itself; the suites whose results this shows do, and have their
+own schedules.
 
 ## A gate worth understanding before you trip it
 
 ### `check:claims`
 
-Four things, each of which has gone stale before:
+Three things, each of which has gone stale before:
 
 - **Test counts.** Fails when the docs advertise a count that no longer matches
   reality, or when the four documents stating the mutation count disagree — and
@@ -238,9 +238,10 @@ reached 83. A number written in prose has no way to notice it has gone stale.
 Add a test and this gate will fail. That is the point: update the number in
 `README.md`, or the claim stops being true.
 
-What it does **not** check is the third copy: `options:` in each suite's
-`on-demand.yml`, which lives in a repository this one cannot see. That gap is
-the subject of [decision 16](docs/decisions.md#16-what-can-be-switched-off-and-what-the-two-repos-agree-on).
+What it does **not** check is that the services and tags in
+`packages/api/src/options.ts` are ones the suites really have. Those lists live in
+repositories this one cannot see, and a stale one now only makes the demo's form
+offer something out of date. How that gap came about is in [decision 16](docs/decisions.md#16-what-can-be-switched-off-and-what-the-two-repos-agree-on).
 
 ## Adding an endpoint
 
@@ -249,17 +250,26 @@ the subject of [decision 16](docs/decisions.md#16-what-can-be-switched-off-and-w
    handler. Answer all three questions: may this role call it, against what, and
    what may it then see.
 2. **Write the route** in `src/routes/`, and mount it in `src/index.ts`. Put it
-   behind `requireSession`, and `requireRole` if it needs one.
-3. **Return the right status.** A malformed request is `422`; a well-formed one
+   behind `requireSession`, and `requireRole` if it needs one. If no script has a
+   reason to call it, add `refuseKeys` too: an API key carries a role, so
+   `requireRole` alone lets one through.
+3. **Name the sandbox.** A query over `runs` uses `visibilityClause`; every other
+   read or write of a visitor's data has the caller's `sandbox_id` in its own
+   `WHERE`.
+4. **Return the right status.** A malformed request is `422`; a well-formed one
    the caller may not make is `403`. A resource the caller may not _see_ is
    `404`, not `403` — telling someone a thing exists but is off-limits leaks
    what they were scoped away from.
-4. **Test it through the handler**, in a new `routes-<name>.test.ts`. Use
+5. **Test it through the handler**, in a new `routes-<name>.test.ts`. Use
    `as(role, …)` so the middleware chain actually runs; importing the handler
    from underneath its middleware skips the part most worth testing.
-5. **Mutate it.** Delete the authorisation check and watch the test fail. If
+6. **Mutate it.** Delete the authorisation check and watch the test fail. If
    nothing fails, the test is not testing what you think.
-6. `pnpm verify`.
+7. **Route it.** A new first path segment needs a line in the `proxy` of
+   [`vite.config.ts`](packages/ui/vite.config.ts), or `pnpm dev` answers it with
+   the page, and a route in the Cloudflare dashboard, or the deployment does
+   ([README](README.md#routing)).
+8. `pnpm verify`.
 
 ## Adding a migration
 

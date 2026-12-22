@@ -96,8 +96,8 @@ simulator's overwrite guard) is invisible to a fake `prepare()`. See
 
 Every test was proven able to fail. In all, 384 deliberate mutations — deleting
 the privilege-escalation guard, signing the webhook body without its timestamp,
-dropping the visibility clause — each produced a failure naming the right
-behaviour. 328 of them are written down one by one in
+dropping the visibility clause — were run and watched; the few that turned out to
+change nothing are recorded as that. 328 of them are written down one by one in
 [`docs/mutations.md`](docs/mutations.md), with the commit that ran each and the
 message it produced; that file also says plainly which of the 384 are _not_
 recorded, and why they cannot be. Two real bugs came out of writing them:
@@ -132,14 +132,41 @@ This is a demo, and it says so in code rather than in a comment:
 
 ## Deploying it for real
 
-Set the secrets first. On any host that is not a local one, the Worker
+### The first time only
+
+Every `wrangler` command in this section runs from `packages/api`, where
+`wrangler.toml` is, as `pnpm exec wrangler …`. Create what the Worker is bound
+to, before anything is deployed:
+
+```bash
+wrangler d1 create run-dashboard                # prints a database_id
+wrangler r2 bucket create run-dashboard-reports
+wrangler pages project create <project>         # production branch: main
+```
+
+Put the printed id in `wrangler.toml` as `database_id`. The one committed there
+is this deployment's own database, and a clone cannot reach it.
+
+Then put one report in the bucket, from the root of this repository, or every
+simulated run's report link answers 404. Build it in a clone of the
+[API suite](https://github.com/banenaa/playwright-api-automation-patterns) with
+`pnpm test && pnpm allure`:
+
+```bash
+node scripts/upload-demo-report.mjs <that clone>/allure-report/index.html
+```
+
+After that: the secrets, the [deploy itself](#the-order-matters), and last the
+[routes](#routing), which can only be added once the Worker and the Pages
+project exist and the hostname is attached to the project.
+
+### Secrets
+
+Set them before the first request. On any host that is not a local one, the Worker
 **refuses to serve** without them — a 503 on every route, and `/health` says
 which are missing — because the development defaults are published in this
 repo, and a deployment that silently used them would let anyone forge a
 session, an admin key or a report link.
-
-Every `wrangler` command below runs from `packages/api`, where `wrangler.toml`
-is (`pnpm exec wrangler …` if it is not on your PATH).
 
 ```bash
 wrangler secret put WEBHOOK_SECRET_API   # signs the API suite's result callback
@@ -175,8 +202,8 @@ in the Cloudflare dashboard, not something this repository sets or checks** —
 nothing here fails if it is missing.
 
 Rules are per zone, so one zone covers every site on it. Suggested rules, by
-path, counted per IP address (adjust the numbers; what the dashboard offers for
-period and block duration depends on the plan, and the free plan's are narrower):
+path, counted per IP address. This is the list for a plan that allows several
+rules and a period of a minute:
 
 | Path (host `runs.…`) | Why                                                                            | Starting point        |
 | -------------------- | ------------------------------------------------------------------------------ | --------------------- |
@@ -184,6 +211,13 @@ period and block duration depends on the plan, and the free plan's are narrower)
 | `/demo/keys`         | minting keys                                                                   | 10 requests / minute  |
 | `/runs*`             | creating and listing runs                                                      | 60 requests / minute  |
 | `/webhook`           | GitHub's callbacks; signed, so this only bounds noise                          | 120 requests / minute |
+
+The free plan allows **one** rule, matches on the path only, and counts and
+blocks over ten seconds. Spend it on `/auth/*`, at about 5 requests in 10
+seconds: that is the path that writes a new sandbox for anyone who asks. The
+rest then rely on the limits in the Worker.
+[Cloudflare's table](https://developers.cloudflare.com/waf/rate-limiting-rules/#availability)
+has what each plan allows.
 
 The static sites (the hub and the dashboard's own pages) are served by
 Cloudflare Pages and need nothing beyond what Cloudflare does by default. A site
@@ -205,6 +239,11 @@ the new code selects a column the database does not have yet, and the only
 visible symptom is runs that never leave `running`. That is not hypothetical:
 it is what happened when 0004 was added and the Worker was restarted first.
 
+That order is for a migration that **adds** something, which every one so far
+has. One that drops or renames a column breaks the Worker that is still running
+between steps 1 and 2. For that, deploy a Worker that no longer uses the column
+first, and drop it in a later deploy.
+
 There are no `--var`s any more. The flag that made a plain `wrangler deploy`
 quietly fall back to simulating is gone, and whether a deployment must have its
 secrets is decided by the host a request reaches, which a deploy cannot forget.
@@ -219,11 +258,17 @@ seen is recorded as a new real run when it says what ran — `suite`,
 decisions 12 and 13).
 
 For a real run's **report** to appear as well, it also needs
-`CLOUDFLARE_API_TOKEN` (scoped to object-write on the reports bucket, nothing
-else) and `CLOUDFLARE_ACCOUNT_ID` as repository secrets. The workflow writes
-the report into R2 directly rather than through this API — see
-[decision 14](docs/decisions.md#14-one-real-allure-report-shared-by-every-simulated-run).
+`CLOUDFLARE_API_TOKEN` (an API token whose only permission is `Workers R2
+Storage Bucket Item Write` on the reports bucket) and `CLOUDFLARE_ACCOUNT_ID` as
+repository secrets. The workflow writes the report into R2 directly rather than
+through this API — see [decision
+14](docs/decisions.md#14-one-real-allure-report-shared-by-every-simulated-run).
 Without them the run still reports its numbers; it just has no report link.
+
+The permission has to be that one because the upload uses Cloudflare's REST API,
+and the "Object Read & Write" tokens offered on the R2 page are
+[documented](https://developers.cloudflare.com/r2/api/tokens/) as working with
+the S3-compatible API only.
 
 ## The companion repositories
 
@@ -234,7 +279,7 @@ the same API suite built twice, functional-style and class-first, against one
 OpenAPI contract.
 
 **[`playwright-ui-automation-patterns`](https://github.com/banenaa/playwright-ui-automation-patterns)** —
-the same twenty UI journeys built twice, locator-first and page-first, against
+the same twenty-one UI journeys built twice, locator-first and page-first, against
 a public demo storefront.
 
 Each meets this dashboard at two points: its workflow uploads its Allure report
@@ -248,7 +293,8 @@ Which suite a run belongs to is its `suite` — `api` or `ui`, a column on every
 run since migration 0008 (see
 [decision 24](docs/decisions.md#24-a-second-suite-and-why-it-is-a-column-rather-than-a-naming-convention)).
 `packages/api/test/integration-contract.test.ts` holds the callback's shape and
-the report path, copied by hand, and fails when either side changes.
+the report path, copied by hand, and fails when this side stops accepting what
+the suites send. It cannot see a suite change what it sends.
 
 ## Docs
 
